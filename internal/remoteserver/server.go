@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"strings"
@@ -275,6 +276,9 @@ func Run(ctx context.Context, settings Settings, ready func(string)) error {
 		return err
 	}
 	defer listener.Close()
+	if err := announceSetup(ctx, store, settings, listener.Addr().String()); err != nil {
+		return err
+	}
 	server := &http.Server{Handler: authhttp.Probes(store, handler), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 60 * time.Second}
 	defer server.Close()
 	endpoints := []serverapp.Endpoint{{Server: server, Listener: listener}}
@@ -295,6 +299,29 @@ func Run(ctx context.Context, settings Settings, ready func(string)) error {
 		}
 	})
 }
+
+// announceSetup logs a one-time setup link that creates the first admin while
+// none exists. Each start replaces the stored secret, so with several replicas
+// only the most recently logged link works. Without a public URL the link
+// uses the listener, on localhost when it listens on every address.
+func announceSetup(ctx context.Context, store *pgstore.Store, settings Settings, address string) error {
+	setup, err := identityservice.New(store).PrepareSetup(ctx)
+	if err != nil || setup == "" {
+		return err
+	}
+	origin := strings.TrimSuffix(settings.PublicURL, "/")
+	if origin == "" {
+		if host, port, err := net.SplitHostPort(address); err == nil {
+			if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+				address = net.JoinHostPort("localhost", port)
+			}
+		}
+		origin = "http://" + address
+	}
+	log.Printf("diffx-server setup: no admin yet; within %s open %s/setup#t=%s", identityservice.SetupLifetime, origin, setup)
+	return nil
+}
+
 func Retention(days int) (time.Duration, error) {
 	if days == 0 {
 		days = 7

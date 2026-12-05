@@ -125,7 +125,7 @@ func sessionFrom(t *testing.T, w *httptest.ResponseRecorder) *http.Cookie {
 	return nil
 }
 
-// createInvite issues an invite as the console does and returns its secret.
+// createInvite issues an invite as an admin does and returns its secret.
 func createInvite(t *testing.T, store *pgstore.Store, email string) string {
 	t.Helper()
 	_, secret, err := identityservice.New(store).CreateInvite(t.Context(), email)

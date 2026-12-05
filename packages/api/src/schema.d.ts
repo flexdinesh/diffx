@@ -166,7 +166,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** @description Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs. */
+    /** @description Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs. */
     post: operations["lookupPasswordReset"];
     delete?: never;
     options?: never;
@@ -1617,15 +1617,15 @@ export interface components {
       | {
           /** @enum {string} */
           mode: "remote";
-          /** @description Whether anyone, signed in or not, can open read-only previews of public GitHub pull requests. Admins turn it on in the console; it also needs the server's GitHub integration and public installation. */
+          /** @description Whether anyone, signed in or not, can open read-only previews of public GitHub pull requests. Admins turn it on in Admin settings; it also needs the server's GitHub integration and public installation. */
           publicPullRequests: boolean;
           /** @description Whether the server's GitHub integration is configured; Settings › GitHub and the Reviews pull request section depend on it. */
           githubEnabled: boolean;
           /** @description Whether people can sign in with Google. */
           googleEnabled: boolean;
-          /** @description Whether people can create accounts without an invite. Admins set it in the console; invites work either way. */
+          /** @description Whether people can create accounts without an invite. Admins set it in Admin settings; invites work either way. */
           signupEnabled: boolean;
-          /** @description Whether new accounts can choose a password, by signup (with signupEnabled) or invite. Admins set it in the console. Existing password accounts always sign in, reset and change their password. */
+          /** @description Whether new accounts can choose a password, by signup (with signupEnabled) or invite. Admins set it in Admin settings. Existing password accounts always sign in, reset and change their password. */
           passwordSignupEnabled: boolean;
           user: components["schemas"]["AccountUser"] | null;
           csrfToken: string | null;

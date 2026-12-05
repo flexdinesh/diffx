@@ -96,7 +96,7 @@ commands and validation records are bypassable and are not remote enforcement.
 Use `mise run check:<group>` for targeted checks. Groups are `static`,
 `contracts`, `go`, `unit`, `browser`, `conformance`, `docs`, `release`,
 `generated`, `desktop`, `desktop-window`, and `desktop-package`. They cover the existing static checks, architecture guards, Go
-tests, web/console unit and DOM tests, plugins, browser suites, API contracts,
+tests, web unit and DOM tests, plugins, browser suites, API contracts,
 docs build, release tooling, and generated API/SQL/plugin consistency. PR
 validation uses Go's race detector. Public mise `test:*` tasks route through
 these isolated groups. mise is the only task runner: package.json scripts wrap
@@ -112,7 +112,7 @@ request/stream disposal and owned versus attached/remote leases. Root Go tests
 cover pinned TLS pairing, expiry, one-use consumption, credential reuse, restart
 invalidation, route denial and secret redaction. The runner supplies `DIFFX_DESKTOP_SIDECAR`, so session integration
 does not silently skip. The unit group runs shared `@diffx/review-app` and
-desktop JavaScript tests alongside browser/console and plugin suites; recursive
+desktop JavaScript tests alongside web and plugin suites; recursive
 type checking includes both new packages. Shared review source, desktop entry,
 Vite/build configuration, nested Go manifests and framework pin participate in
 fingerprints. Native token generation and generated palettes no longer exist.
@@ -215,17 +215,14 @@ remain separate.
 `$GOBIN`, or `$GOPATH/bin` when `GOBIN` is unset. Ensure that directory is on
 `PATH`.
 
-The production web build is staged into `internal/webui/dist` and the console
-build into `internal/consoleui/dist`; both are ignored on `main`. Go builds,
-tests and vet embed them, so run `mise run web:stage` and
-`mise run console:stage` (or `mise run build`) after a fresh checkout or
-frontend change; without them Go fails with
+The production web build is staged into `internal/webui/dist`, which is ignored
+on `main`. Go builds, tests and vet embed it, so run `mise run web:stage` (or
+`mise run build`) after a fresh checkout or frontend change; without them Go fails with
 `pattern all:dist: no matching files found`. Application binaries and web build
 outputs are never committed; publishing stages them only in its workspace.
 Built plugin distributions and generated API/SQL source remain committed.
 Shell installers use published CLI archives; Go source installs are unsupported
 because source refs lack embedded assets. See [release.md](release.md).
-The console ships only as a container, built by the deploy pipeline.
 
 ## Build pipeline
 

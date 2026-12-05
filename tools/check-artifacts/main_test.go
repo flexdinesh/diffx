@@ -9,7 +9,7 @@ import (
 )
 
 func TestRejectsTrackedBuildOutputs(t *testing.T) {
-	for _, name := range []string{"dist/diffx", "apps/web/dist/index.html", "apps/desktop/dist/index.html", "apps/desktop/internal/assets/dist/index.html", "apps/console/dist/index.html", "internal/webui/dist/index.html", "internal/consoleui/dist/index.html", "docs-website/dist/public/index.html", "diffx", "diffx-server", "diffx-console.exe", "diffx-fetcher", "diffx-desktop", "apps/desktop/diffx-desktop", "apps/desktop/build/Diffx.app/Contents/MacOS/diffx-desktop", "apps/desktop/.mygo/app", "apps/desktop/test-results/capture.png"} {
+	for _, name := range []string{"dist/diffx", "apps/web/dist/index.html", "apps/desktop/dist/index.html", "apps/desktop/internal/assets/dist/index.html", "internal/webui/dist/index.html", "docs-website/dist/public/index.html", "diffx", "diffx-server", "diffx-server.exe", "diffx-fetcher", "diffx-desktop", "apps/desktop/diffx-desktop", "apps/desktop/build/Diffx.app/Contents/MacOS/diffx-desktop", "apps/desktop/.mygo/app", "apps/desktop/test-results/capture.png"} {
 		t.Run(name, func(t *testing.T) {
 			root := artifactRepository(t)
 			artifactFile(t, root, name)

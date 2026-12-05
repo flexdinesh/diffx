@@ -1,9 +1,8 @@
 # AGENTS.md
 
 One product, multi-project repo. Go CLI/server module at the root (`cmd/`,
-`internal/`, `tools/`); embedded React/Vite app in `apps/web/` and admin
-console in `apps/console/`; OpenAPI contracts (Go embed + generated TS client)
-in `packages/api/` and `packages/console-api/`; shared React design
+`internal/`, `tools/`); embedded React/Vite app in `apps/web/`; OpenAPI
+contract (Go embed + generated TS client) in `packages/api/`; shared React design
 system in `packages/ui/`; landing-page animation kit in `packages/stageshow/`;
 agent plugins in `packages/plugin-*`; user docs site
 in `docs-website/`; maintainer docs in `docs/`; cross-package conformance,
@@ -27,8 +26,8 @@ modules. Run `desktop:stage` before raw desktop Go builds/tests.
 - While iterating, run only the checks for what changed:
   - Go tests and vet: `mise run check:go`
   - TypeScript, lint, formatting, tracked build outputs: `mise run check:static`
-  - Web/console unit, DOM and plugins: `mise run check:unit`
-  - Web/console browser: `mise run check:browser`
+  - Web unit, DOM and plugins: `mise run check:unit`
+  - Web browser: `mise run check:browser`
   - API contract: `mise run check:conformance`; boundaries and design tokens: `mise run check:contracts`
   - Docs site: `mise run check:docs`
 - `mise run check` validates working-file snapshots: static checks run on the host; tests and their services run in isolated Linux containers. Public mise test tasks route through per-run Docker Compose projects built from `tools/check-runner/Dockerfile`. package.json scripts only wrap JS tooling and never call mise; they and hidden `*:exec:*` mise tasks are raw execution commands, not public test entry points.
@@ -37,7 +36,7 @@ modules. Run `desktop:stage` before raw desktop Go builds/tests.
 - Run long checks in the background and wait for their completion notification; never poll logs or `sleep`.
 - Keep all checks and test suites local through explicit PR validation. GitHub Actions publishes edge and stable releases; it does not validate PRs. Release compilation and checksums remain in publishing workflows.
 - Container checks need Docker with Compose v2 and Buildx. Each run removes only its own `diffx-check-s<slot>-*` projects and tags. Never run broad Docker prune commands or remove other worktrees' or repositories' containers, images or volumes.
-- Never commit application binaries or web build outputs. `mise run check:artifacts`, included in static validation, rejects tracked build outputs. Built plugin distributions and generated API/SQL source remain committed. Run `mise run web:stage` and `mise run console:stage` (or `mise run build`) before Go builds/tests. Publishing stages embedded assets only in its workspace and tags `main` directly; it creates no asset commits.
+- Never commit application binaries or web build outputs. `mise run check:artifacts`, included in static validation, rejects tracked build outputs. Built plugin distributions and generated API/SQL source remain committed. Run `mise run web:stage` (or `mise run build`) before Go builds/tests. Publishing stages embedded assets only in its workspace and tags `main` directly; it creates no asset commits.
 - See `docs/development.md` (commands), `docs/validation.md` and `docs/release.md` for workflows.
 
 ## Design and architecture

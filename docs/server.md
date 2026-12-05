@@ -63,7 +63,7 @@ HTTPS to connect such clients. OAuth tokens work only on `/mcp` and
 and disconnect clients in Settings › Connected agents. Without a public URL
 none of this exists and MCP takes API tokens only.
 
-Who may join is set in the console's Settings page, not server configuration:
+Who may join is set in the app's Admin → Access settings, not server configuration:
 Signup lets anyone create an account from the app without an invite; Password
 signup requires an email and password for new accounts. Both default on for
 development, tests and self-hosting, upgraded databases included; production
@@ -74,9 +74,8 @@ effect at once for new accounts. `DIFFX_SERVER_SIGNUP`,
 `DIFFX_SERVER_PASSWORD_SIGNIN` and the config keys `signup` and
 `passwordSignIn` are removed; the server refuses to start while any is set.
 Without Google and with password signup off, each replica logs a warning that
-no one new can join. Admins use the app like any user; first-admin setup,
-invites, admission settings and account administration live in the console
-(`diffx-console`).
+no one new can join. Admins use the app like any user and administer the server
+from its Settings; see [Administration](#administration).
 
 Google sign-in needs `DIFFX_SERVER_GOOGLE_CLIENT_ID`,
 `DIFFX_SERVER_GOOGLE_CLIENT_SECRET` (environment only, never the config file)
@@ -90,8 +89,8 @@ unsafe requests. Secure cookies are the binary/image default; explicitly enable
 insecure cookies only for HTTP development. Production requires HTTPS.
 
 Password accounts change their password in Settings. A forgotten password needs
-a reset link from the console; completing it revokes browser sessions, not API
-tokens.
+a reset link from an admin (or `diffx-server user reset-password`); completing
+it revokes browser sessions, not API tokens.
 
 Authentication rate limiting is off by default. `DIFFX_SERVER_AUTH_RATE_LIMIT=true`
 allows each client IP 20 sign-in, signup, invite and reset attempts per minute, counted
@@ -151,63 +150,48 @@ jobs recover from the durable queue after leases expire.
 Replicas are stateless and share one Postgres database; scale them freely.
 `LISTEN` needs a direct or session-mode connection URL.
 
-## Admin console
+## Administration
 
-`diffx-console` is the admin console: a separate binary and container
-(`docker build --target console .`) on its own origin over the server's
-database. It never serves the app or ingests. Configure it only through the
-environment:
+Admin is a role on a regular account. Admins administer the server in the app's
+Settings, under its Admin group: Members (promote and demote, disable, enable
+and delete other accounts, create password reset links), Invites (invites
+always create members) and Access (signup, password signup, public pull request
+previews and history retention). No change may leave zero enabled admins, and
+admins never act on themselves. Disabling or deleting stops the account on
+every replica. The admin API (`/api/v2/admin/*`) answers only admins' browser
+sessions; everyone else gets 404, as for an unknown route.
 
-| Setting                              | Binary default | Container default |
-| ------------------------------------ | -------------- | ----------------- |
-| `DIFFX_CONSOLE_HOST`                 | `127.0.0.1`    | `0.0.0.0`         |
-| `DIFFX_CONSOLE_PORT`                 | `7970`         | `7970`            |
-| `DIFFX_CONSOLE_DATABASE_URL`         | Required       | Compose: bundled  |
-| `DIFFX_CONSOLE_APP_URL`              | Required       | Compose: app      |
-| `DIFFX_CONSOLE_PUBLIC_URL`           | Unset          | Compose: loopback |
-| `DIFFX_CONSOLE_INSECURE_COOKIES`     | `false`        | Compose: `true`   |
-| `DIFFX_CONSOLE_GOOGLE_CLIENT_ID`     | Unset          | Unset             |
-| `DIFFX_CONSOLE_GOOGLE_CLIENT_SECRET` | Unset          | Unset             |
-| `DIFFX_CONSOLE_AUTH_RATE_LIMIT`      | `false`        | `false`           |
-| `DIFFX_CONSOLE_CLIENT_IP_HEADER`     | Unset          | Unset             |
+While no admin exists, each `diffx-server` start logs a one-time setup link,
+valid for 24 hours:
 
-`DIFFX_CONSOLE_DATABASE_URL` is the server's database; either binary may start
-first and migrate it. `DIFFX_CONSOLE_APP_URL` is the app's origin, used in
-invite and member reset links. `DIFFX_CONSOLE_PUBLIC_URL` is the console's
-origin, used in the setup link, admin reset links and the Google callback;
-unset, links use the listen address. While no admin exists, each start logs a
-one-time setup link, `<console URL>/setup#t=…`, valid for 24 hours; a restart
-replaces it. It creates the first admin with an email and password or, when
-the console has its own Google client, with a Google account whose email Google
-verified, whatever the app's settings. If
-that Google account already has an app account, setup makes it the admin.
-
-Admins sign in to the console with their password, or with Google when the
-console has its own OAuth client: set both Google variables and register
-`<console URL>/api/v1/auth/google/callback`. The console admits only enabled
-admins and never creates accounts. Admins invite members (invites never grant
-admin), set signup and password signup in Settings, promote and demote,
-disable, enable and delete other accounts, and issue password reset links; no change may leave zero enabled admins, and admins never act on
-themselves. Disabling or deleting stops the account on every server replica.
-Rate limiting works as on the server, with the console's own variables.
-
-A locked-out admin or user gets a reset link offline, with the console's
-environment; servers may keep running:
-
-```sh
-diffx-console user reset-password --email alice@example.com
-diffx-server user reset-password --email alice@example.com  # server configuration; links open the app
+```text
+diffx-server setup: no admin yet; within 24h0m0s open https://diffx.example.com/setup#t=…
 ```
 
-Admins' links open the console, other accounts' open the app. Completing a
-link revokes browser sessions, not API tokens.
+It uses `DIFFX_SERVER_PUBLIC_URL`, or the listen address without one (as
+`localhost` when listening on every address). With Compose, read it with
+`docker compose logs server`. The link creates the first admin with an email
+and password or, when Google sign-in is configured, with a Google account whose
+email Google verified, whatever the Access settings. Google setup uses the
+server's own Google client and its `<public URL>/api/v2/auth/google/callback`
+redirect URI; no other callback is needed. If that Google account already has
+an app account, setup makes it the admin. The setup secret is a single database
+row and each start replaces it, so with several replicas only the most recently
+logged link works; restart one replica, or use the newest link in your logs.
 
-The console app (`apps/console`) is a document-style React app on
-`packages/ui` and the `packages/console-api` client. Signed out, `/setup`
-(while no admin exists) and `/reset-password` render their pages and every
-other path renders sign-in. Signed in, `/accounts`, `/invites`, `/settings`
-and `/admin` render under the console header and other paths redirect to `/accounts`. Its
-Playwright specs (`apps/console/test/browser`) run the built `diffx-server` and
-`diffx-console` on one fresh database per worker. `mise run dev:console` serves
-it with Vite HMR at `localhost:5174`, beside `mise run dev:remote` at
-`localhost:5173`.
+A locked-out admin or member gets a reset link offline from the server's
+configuration (`DIFFX_SERVER_DATABASE_URL`, and the public URL for the link's
+origin); running servers may keep running:
+
+```sh
+diffx-server user reset-password --email alice@example.com
+```
+
+Links open the app's `/reset-password` for every account, admins included.
+Completing a link revokes browser sessions, not API tokens.
+
+Upgrading from a release with the separate admin console: remove any
+`diffx-console` deployment and its `DIFFX_CONSOLE_*` environment. Admins sign
+in to the app and find the same controls in Settings. Remove the console's
+Google redirect URI from your OAuth client; register no separate console
+callback.

@@ -1,6 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
 import { type APIRequestContext, type Page } from "@playwright/test";
-import pg from "pg";
 import { test as base } from "./fixtures.ts";
 import {
   expect,
@@ -36,29 +34,6 @@ const root = {
   password: "admin-password-0001",
 };
 const memberPassword = "member-password-0001";
-
-/**
- * Issues a setup link the way diffx-server does at startup: the secret's
- * SHA-256 replaces the pending setup row while no admin exists. Seeding the
- * row keeps this independent of where the server writes its own link.
- */
-async function seedSetupLink({ origin, databaseUrl }: RemoteServer) {
-  const secret = randomBytes(32).toString("base64url");
-  const client = new pg.Client({ connectionString: databaseUrl });
-  await client.connect();
-  try {
-    await client.query(
-      `INSERT INTO admin_setup (token_hash, expires_at)
-       VALUES ($1, now() + interval '1 hour')
-       ON CONFLICT (singleton) DO UPDATE
-       SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at`,
-      [createHash("sha256").update(secret).digest("hex")],
-    );
-  } finally {
-    await client.end();
-  }
-  return `${origin}/setup#t=${secret}`;
-}
 
 async function signUpMember(request: APIRequestContext, email: string) {
   const response = await request.post("/api/v2/auth/signup", {
@@ -100,7 +75,8 @@ test("the setup link creates the first admin", async ({
   page,
   adminServer,
 }) => {
-  const setup = await seedSetupLink(adminServer);
+  // diffx-server logs the link at startup while no admin exists.
+  const setup = await adminServer.setupLink;
   await page.goto(setup);
   // The secret leaves the address bar before any request.
   await expect(page).toHaveURL(/\/setup$/);

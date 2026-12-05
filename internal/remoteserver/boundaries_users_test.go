@@ -77,10 +77,85 @@ func TestRunSignupPersistsAcrossRestart(t *testing.T) {
 			t.Fatal("shutdown timeout")
 		}
 	}
-	// The console owns admin setup; the server never issues a setup link.
-	if strings.Contains(logs.String(), "setup") {
-		t.Fatalf("server logged setup: %q", logs.String())
+	// A member is no admin, so each start still logs a setup link.
+	if links := strings.Count(logs.String(), "https://diffx.example.com/setup#t="); links != 2 {
+		t.Fatalf("setup links: %d in %q", links, logs.String())
 	}
+}
+
+func TestRunLogsSetupLinkUntilAnAdminExists(t *testing.T) {
+	databaseURL := pgtest.URL(t)
+	var logs syncBuffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	client := &http.Client{Timeout: 3 * time.Second}
+	start := func(publicURL string) (string, func()) {
+		ctx, cancel := context.WithCancel(t.Context())
+		ready, done := make(chan string, 1), make(chan error, 1)
+		go func() {
+			done <- Run(ctx, Settings{DatabaseURL: databaseURL, Listen: "127.0.0.1:0", PublicURL: publicURL, InsecureCookies: true}, func(address string) { ready <- address })
+		}()
+		select {
+		case address := <-ready:
+			return address, func() {
+				cancel()
+				select {
+				case err := <-done:
+					if err != nil {
+						t.Fatal(err)
+					}
+				case <-time.After(3 * time.Second):
+					t.Fatal("shutdown timeout")
+				}
+			}
+		case err := <-done:
+			cancel()
+			t.Fatalf("start: %v", err)
+		case <-time.After(3 * time.Second):
+			cancel()
+			t.Fatal("startup timeout")
+		}
+		return "", nil
+	}
+	secretAfter := func(prefix string) string {
+		text := logs.String()
+		index := strings.LastIndex(text, prefix)
+		if index < 0 || !strings.Contains(text, "within 24h") {
+			t.Fatalf("no setup link %q in %q", prefix, text)
+		}
+		return strings.Fields(text[index+len(prefix):])[0]
+	}
+
+	// Without a public URL the link uses the listener; each start rotates it.
+	address, stop := start("")
+	stale := secretAfter("http://" + address + "/setup#t=")
+	stop()
+	address, stop = start("https://diffx.example.com/")
+	secret := secretAfter("https://diffx.example.com/setup#t=")
+	if secret == stale {
+		t.Fatal("restart reused the setup secret")
+	}
+	post := func(token string) int {
+		response, err := client.Post("http://"+address+"/api/v2/setup", "application/json", strings.NewReader(`{"token":"`+token+`","email":"root@example.com","password":"`+testPassword+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		return response.StatusCode
+	}
+	if status := post(stale); status != 404 {
+		t.Fatalf("stale setup link: %d", status)
+	}
+	if status := post(secret); status != 200 {
+		t.Fatalf("setup: %d", status)
+	}
+	stop()
+	before := strings.Count(logs.String(), "/setup#t=")
+	_, stop = start("https://diffx.example.com")
+	if after := strings.Count(logs.String(), "/setup#t="); after != before {
+		t.Fatalf("setup link logged after an admin exists: %q", logs.String())
+	}
+	stop()
 }
 
 // syncBuffer collects log output written by the server goroutine.

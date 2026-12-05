@@ -34,10 +34,10 @@ mise tasks                                    # list all tasks
 ## Build
 
 ```sh
-mise run build                              # dist/diffx, dist/diffx-server, dist/diffx-console
+mise run build                              # dist/diffx, dist/diffx-server
 mise run --force build                      # rebuild despite unchanged sources
-mise run web:build                          # web app and console only
-mise run web:stage && mise run console:stage  # embedded assets for go build/test
+mise run web:build                          # web app only
+mise run web:stage                          # embedded assets for go build/test
 mise run generate                           # API types, SQL queries, plugin adapters
 mise run plugins:build                      # agent plugin adapters
 ```
@@ -125,7 +125,6 @@ pairing state does not use `remote.url` or `remote.token`.
 
 ```sh
 mise run dev:remote                  # diffx-server + dev Postgres + Vite at localhost:5173
-mise run dev:console                 # admin console at localhost:5174
 mise run db:up                       # dev Postgres only (127.0.0.1:54329)
 mise run db:down                     # stop, keep data
 mise run db:reset                    # wipe and restart
@@ -134,7 +133,7 @@ mise run docker:up                   # container server + bundled Postgres at 12
 DIFFX_SERVER_PORT=7979 mise run docker:up  # other host port
 docker compose logs server           # container logs
 mise run docker:down                 # stop, keep data
-diffx-console user reset-password --email alice@example.com  # offline reset link
+diffx-server user reset-password --email alice@example.com  # offline reset link
 ```
 
 Sync to a dev server (token from Settings):
@@ -173,7 +172,7 @@ control routes. The remote headless server remains running after disconnect.
 mise run check:static       # types, lint, format, tracked build outputs (host)
 mise run check:artifacts    # tracked application binaries and web build outputs (host)
 mise run check:go           # Go tests + vet
-mise run check:unit         # web/console unit, DOM, plugins
+mise run check:unit         # web unit, DOM, plugins
 mise run check:browser      # Playwright
 mise run check:contracts    # boundaries, design tokens, shared rules
 mise run check:boundaries   # package dependencies (host)
@@ -204,7 +203,7 @@ diffx diagnostics export REPORT_ID --output failure.json
 
 - [validation.md](validation.md): toolchain, builds, isolated checks
 - [local.md](local.md): local sessions, state, collection
-- [server.md](server.md): server and console configuration
+- [server.md](server.md): server configuration and administration
 - [frontend.md](frontend.md): frontend conventions
 - [release.md](release.md): releases and edge
 - [architecture.md](architecture.md), [system.md](system.md)

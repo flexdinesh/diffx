@@ -125,8 +125,8 @@ func validOrigin(raw string, insecureCookies bool) bool {
 }
 
 // ValidateIdentity checks the optional public origin and Google sign-in,
-// which needs both credentials and that origin. How people join is a console
-// setting, not configuration.
+// which needs both credentials and that origin. How people join is an Admin
+// setting in the app, not configuration.
 func (values ServerValues) ValidateIdentity() error {
 	if values.PublicURL != "" && !validOrigin(values.PublicURL, values.InsecureCookies) {
 		return errors.New("publicUrl must be an https origin such as https://diffx.example.com (http only with insecure cookies)")
@@ -143,10 +143,10 @@ func (values ServerValues) ValidateIdentity() error {
 	return nil
 }
 
-// removedSettings name configuration replaced by the console's settings.
+// removedSettings name configuration replaced by the app's Admin settings.
 var removedSettings = []struct{ variable, key, replacement string }{
-	{"DIFFX_SERVER_SIGNUP", "signup", "admins open or close signup in the console's Settings"},
-	{"DIFFX_SERVER_PASSWORD_SIGNIN", "passwordSignIn", "admins allow password signup in the console's Settings; existing password accounts always sign in"},
+	{"DIFFX_SERVER_SIGNUP", "signup", "admins open or close signup in the app's Admin → Access settings"},
+	{"DIFFX_SERVER_PASSWORD_SIGNIN", "passwordSignIn", "admins allow password signup in the app's Admin → Access settings; existing password accounts always sign in"},
 }
 
 // LoadServerFile resolves defaults, an explicitly selected file, then environment.

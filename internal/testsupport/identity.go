@@ -48,7 +48,7 @@ func RemoteAdmin(t testing.TB, store identityservice.Store, email, password stri
 	if err := store.SetAdmin(t.Context(), account.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	session, err := identityservice.New(store).Login(t.Context(), identityservice.AudienceConsole, email, password)
+	session, err := identityservice.New(store).Login(t.Context(), email, password)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func Identity(t testing.TB, store identityservice.Store, options ...identityserv
 	return identity
 }
 
-// PutSettings stores app settings, as an admin does in the console. An unset
+// PutSettings stores app settings, as an admin does in the app's Admin settings. An unset
 // public or history retention stores its minimum.
 func PutSettings(t testing.TB, store identityservice.Store, settings identityservice.Settings) {
 	t.Helper()

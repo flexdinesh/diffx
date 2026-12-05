@@ -107,7 +107,7 @@ func (remote *transport) authenticate(r *http.Request) (principal, error) {
 	if err != nil {
 		return principal{}, identityservice.ErrAuthentication
 	}
-	session, err := remote.identity.AuthenticateSession(r.Context(), identityservice.AudienceMembers, cookie.Value)
+	session, err := remote.identity.AuthenticateSession(r.Context(), cookie.Value)
 	return principal{account: session.Account, session: &session, secret: cookie.Value}, err
 }
 
@@ -303,7 +303,7 @@ func (remote *transport) watch(ctx context.Context, cancel context.CancelFunc, p
 			var err error
 			switch {
 			case p.session != nil:
-				_, err = remote.identity.AuthenticateSession(ctx, identityservice.AudienceMembers, p.secret)
+				_, err = remote.identity.AuthenticateSession(ctx, p.secret)
 			case p.oauth != nil:
 				_, err = remote.oauth.Authenticate(ctx, p.secret)
 			default:
@@ -418,7 +418,7 @@ func (remote *transport) auth(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	default:
-		session, err = remote.identity.Login(r.Context(), identityservice.AudienceMembers, input.Email, input.Password)
+		session, err = remote.identity.Login(r.Context(), input.Email, input.Password)
 	}
 	if err != nil {
 		authhttp.IdentityError(w, err)
@@ -439,7 +439,7 @@ func (remote *transport) passwordReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Path == "/api/v2/password-reset/lookup" {
-		account, err := remote.identity.PendingPasswordReset(r.Context(), identityservice.AudienceMembers, input.Token)
+		account, err := remote.identity.PendingPasswordReset(r.Context(), input.Token)
 		if err != nil {
 			resetError(w, err)
 			return
@@ -449,7 +449,7 @@ func (remote *transport) passwordReset(w http.ResponseWriter, r *http.Request) {
 		}{account.Email})
 		return
 	}
-	if err := remote.identity.CompletePasswordReset(r.Context(), identityservice.AudienceMembers, input.Token, input.Password); err != nil {
+	if err := remote.identity.CompletePasswordReset(r.Context(), input.Token, input.Password); err != nil {
 		resetError(w, err)
 		return
 	}

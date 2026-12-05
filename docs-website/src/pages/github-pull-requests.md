@@ -162,8 +162,8 @@ History records pull requests as diffx reads them: when a webhook refreshes
 one, when you follow a repository, and on **Resync pull requests**, which also
 record pull requests closed in the last 30 days. It covers only repositories
 you follow and leaves when you unfollow. History is kept for 30 days by
-default; admins can keep up to 365 days in the console's **History retention
-(days)** setting, and you can page back as far as it keeps. Longer ranges
+default; admins can keep up to 365 days in the **History retention (days)**
+setting under Settings → Admin → Access, and you can page back as far as it keeps. Longer ranges
 fill in as history accumulates: following or resyncing records only the last
 30 days.
 
@@ -239,7 +239,7 @@ who are not signed in:
    limits for unauthenticated clones.
 2. Upgrade `diffx-fetcher` with the server. A fetcher from an earlier release
    rejects the anonymous fetches previews use.
-3. In the console's Settings, turn on **Public pull requests** and choose
+3. In Settings → Admin → Access, turn on **Public pull requests** and choose
    **Public retention (days)** (1–30, default 1): how long a preview is kept
    after its last fetch. With it off, only signed-in members can preview.
 

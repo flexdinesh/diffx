@@ -105,7 +105,7 @@ DIFFX_SERVER_DATABASE_URL=postgres://diffx:diffx@127.0.0.1:5432/diffx?sslmode=di
 ```
 
 Open the app and create an account. Open signup and password signup are on by
-default; admins turn them off in the console's Settings page, so accounts come
+default; admins turn them off in Settings → Admin → Access, so accounts come
 only from invites, or new accounts cannot choose a password. Existing password
 accounts keep working. Google sign-in needs a Google OAuth web client: set
 `DIFFX_SERVER_GOOGLE_CLIENT_ID`, `DIFFX_SERVER_GOOGLE_CLIENT_SECRET` and
@@ -117,19 +117,20 @@ support the user's review REST/MCP APIs. Both expire after 90 days by default
 sessions use secure cookies; API/MCP and collectors use bearer tokens. Multiple
 users share one Postgres database with private data per account.
 
-Invites, signup settings, password reset links and account administration live
-in the admin console, a separate `diffx-console` container on its own origin over the same
-database. Admins use the app like any other account. Compose runs it on
-`127.0.0.1:7970`; on first start, find the setup link in
-`docker compose logs console` and open it within 24 hours to create the first
-admin with a password or Google. Admins invite members, turn signup and
-password signup on or off in Settings, promote and demote accounts,
-disable or delete them, and issue password reset links. Disabling revokes the
-account's sessions and tokens, and deleting removes everything it owns. A
-locked-out admin gets a reset link with the console's environment:
+Admins use the app like any other account and administer the server from
+Settings → Admin: invites, signup settings, password reset links and account
+administration. Until an admin exists, each server start logs a one-time setup
+link; with Compose, find it in `docker compose logs server` and open it within
+24 hours to create the first admin with a password or Google. With several
+replicas, only the most recently logged link works. Admins invite members,
+turn signup and password signup on or off in Access, promote and demote
+accounts, disable or delete them, and issue password reset links. Disabling
+revokes the account's sessions and tokens, and deleting removes everything it
+owns. A locked-out admin gets a reset link offline with the server's
+configuration:
 
 ```sh
-diffx-console user reset-password --email alice@example.com
+diffx-server user reset-password --email alice@example.com
 ```
 
 Password reset revokes browser sessions; API token
