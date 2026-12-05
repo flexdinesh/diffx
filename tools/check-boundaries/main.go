@@ -25,8 +25,7 @@ var allowed = map[string][]string{
 	},
 	"cmd/diffx-fetcher": {"internal/config", "internal/fetcher", "internal/fetchprotocol", "internal/version"},
 	"cmd/diffx-server":  {"internal/config", "internal/identityservice", "internal/pgstore", "internal/remoteserver", "internal/version"},
-	"cmd/diffx-console": {"internal/config", "internal/consoleserver", "internal/identityservice", "internal/version"},
-	// HTTP rules shared by the remote server and the console transports.
+	// HTTP identity rules of the remote server's transport.
 	"internal/authhttp": {"internal/identityservice"},
 	"internal/browser":  {},
 	// The authenticated caller of a request: a dependency-free leaf that
@@ -36,14 +35,11 @@ var allowed = map[string][]string{
 	// guards; which documents identify a client is oauthservice policy.
 	"internal/clientmetadata": {},
 	// Native launch and browser connection adapters own no application behavior.
-	"internal/desktoplaunch": {"internal/version", "packages/localprotocol"},
-	"internal/clientgateway": {"packages/api", "packages/connection"},
-	"internal/pairing":       {"packages/api", "packages/connection"},
-	"internal/collector":     {"internal/diffsource", "internal/ingestion", "internal/review"},
-	"internal/config":        {"internal/processlock"},
-	// Admin console transport and composition over the server's database.
-	"internal/consoleserver":  {"internal/authhttp", "internal/consoleui", "internal/google", "internal/identityservice", "internal/pgstore", "internal/serverapp"},
-	"internal/consoleui":      {},
+	"internal/desktoplaunch":  {"internal/version", "packages/localprotocol"},
+	"internal/clientgateway":  {"packages/api", "packages/connection"},
+	"internal/pairing":        {"packages/api", "packages/connection"},
+	"internal/collector":      {"internal/diffsource", "internal/ingestion", "internal/review"},
+	"internal/config":         {"internal/processlock"},
 	"internal/contextservice": {"internal/review", "internal/reviewdata", "internal/reviewsession", "internal/ingestion"},
 	"internal/controlapi":     {"internal/config", "internal/review", "packages/localprotocol"},
 	"internal/diffsource":     {"internal/processlock", "internal/review"},
@@ -119,7 +115,6 @@ var allowed = map[string][]string{
 	// Public wire contracts have no dependency on server implementation packages.
 	"packages/api":           {},
 	"packages/api/goclient":  {},
-	"packages/console-api":   {},
 	"packages/localprotocol": {"packages/connection"},
 	"packages/connection":    {},
 	"packages/buildmeta":     {},

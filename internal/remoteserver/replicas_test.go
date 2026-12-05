@@ -144,7 +144,7 @@ func TestReplicasReloadChangedSettings(t *testing.T) {
 	if body := bootstrap(); !strings.Contains(body, `"signupEnabled":true,"passwordSignupEnabled":true`) {
 		t.Fatalf("default bootstrap: %s", body)
 	}
-	// Another process, the console, changes the stored settings.
+	// Another replica's admin request changes the stored settings.
 	if err := identityservice.New(store).PutSettings(t.Context(), "", identityservice.Settings{PasswordSignup: true, PublicRetentionDays: 1, HistoryRetentionDays: 30}); err != nil {
 		t.Fatal(err)
 	}

@@ -48,8 +48,10 @@ schema 17 and survives subsequent starts; older, future or unrecognized schemas 
 resetting data. Local `diffx` offers to back up older state beside it and start
 fresh, or does so with `--reset-state`. Servers migrate their Postgres database
 at startup and never reset it. Server schema 10 refuses older binaries, so stop
-every older `diffx-server` and `diffx-console` before upgrading; it is not a
-rolling upgrade. Upgrade server and collectors
+every older `diffx-server` before upgrading; it is not a
+rolling upgrade. diffx-server now serves administration: remove any
+`diffx-console` deployment and its `DIFFX_CONSOLE_*` settings (see
+[server.md](server.md#administration)). Upgrade server and collectors
 together for ingestion protocol 4, deploying the server first (promote prod
 before running **Release**): new producers send
 optional activity metadata that older servers reject. Existing protocol 4
@@ -240,7 +242,6 @@ Stage assets locally before Go builds and tests:
 
 ```sh
 mise run web:stage
-mise run console:stage
 ```
 
 ## Licensing

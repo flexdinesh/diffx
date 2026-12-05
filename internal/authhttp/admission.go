@@ -21,7 +21,7 @@ const (
 )
 
 // Attempts counts a client's attempts in its current window; every replica
-// and the console share the counts.
+// shares the counts.
 type Attempts interface {
 	CountAuthAttempt(ctx context.Context, client string, now time.Time, window time.Duration) (int, error)
 }

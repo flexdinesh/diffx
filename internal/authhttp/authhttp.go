@@ -1,6 +1,6 @@
-// Package authhttp holds the HTTP rules the remote server and the console
-// share: problem responses, JSON bodies, identity error mapping, session
-// cookies, CSRF, authentication admission and deployment probes.
+// Package authhttp holds the remote server's HTTP identity rules: problem
+// responses, JSON bodies, identity error mapping, session cookies, CSRF,
+// authentication admission and deployment probes.
 package authhttp
 
 import (

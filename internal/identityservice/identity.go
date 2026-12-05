@@ -49,17 +49,8 @@ const (
 	MethodGoogle   Method = "google"
 )
 
-// Audience is the surface a credential is presented to. Every account is a
-// member of the web app and its APIs; admins also use the console.
-type Audience string
-
-const (
-	AudienceMembers Audience = "members"
-	AudienceConsole Audience = "console"
-)
-
 // Settings decide how people join the web app; admins change them in the
-// console. They never affect existing accounts or the console.
+// app's Admin settings. They never affect existing accounts.
 type Settings struct {
 	// Signup lets people create accounts without an invite.
 	Signup bool
@@ -96,8 +87,8 @@ func (settings Settings) allows(required Settings) bool {
 	return (settings.Signup || !required.Signup) && (settings.PasswordSignup || !required.PasswordSignup)
 }
 
-// Account is an authenticated owner. Admin marks accounts that may also sign
-// in to the console and manage other accounts.
+// Account is an authenticated owner. Admin marks accounts that may also
+// manage other accounts and the server's settings.
 type Account struct {
 	ID string
 	// Email identifies the account: the canonical password sign-in email, or
@@ -240,12 +231,6 @@ func (service *Service) PutSettings(ctx context.Context, actorID string, setting
 	return nil
 }
 
-// admits reports whether an account may authenticate to an audience: the
-// console admits admins by any method; the web app admits every account.
-func (service *Service) admits(audience Audience, account Account) bool {
-	return audience != AudienceConsole || service.Administers(account)
-}
-
 // Administers reports whether an authenticated account may administer the
 // server: manage accounts and invites and change the admission settings. Only
 // admins may. Authentication resolves the role on every request, so a
@@ -320,10 +305,9 @@ func (service *Service) CompleteSetup(ctx context.Context, secret, email, passwo
 	return service.issueSession(ctx, account, hash)
 }
 
-// Login signs a password account in to an audience it is admitted to. Every
-// failure is the same ErrAuthentication, so it never reveals which accounts
-// exist, use Google or belong to another audience.
-func (service *Service) Login(ctx context.Context, audience Audience, email, password string) (Session, error) {
+// Login signs a password account in. Every failure is the same
+// ErrAuthentication, so it never reveals which accounts exist or use Google.
+func (service *Service) Login(ctx context.Context, email, password string) (Session, error) {
 	email, invalid := canonicalEmail(email)
 	if len(password) > 128 {
 		return Session{}, ErrAuthentication
@@ -336,7 +320,7 @@ func (service *Service) Login(ctx context.Context, audience Audience, email, pas
 	if err != nil {
 		return Session{}, err
 	}
-	if !verifyPassword(credential.Hash, password) || !service.admits(audience, credential.Account) {
+	if !verifyPassword(credential.Hash, password) {
 		return Session{}, ErrAuthentication
 	}
 	return service.issueSession(ctx, credential.Account, credential.Hash)
@@ -398,17 +382,12 @@ func (service *Service) issueSession(ctx context.Context, account Account, expec
 	return Session{Account: account, Secret: secret, CSRFToken: csrf, ExpiresAt: expires}, nil
 }
 
-// AuthenticateSession resolves a browser session for an audience; sessions of
-// accounts the audience does not admit fail like unknown ones.
-func (service *Service) AuthenticateSession(ctx context.Context, audience Audience, secret string) (Session, error) {
+// AuthenticateSession resolves a browser session.
+func (service *Service) AuthenticateSession(ctx context.Context, secret string) (Session, error) {
 	if len(secret) != 43 {
 		return Session{}, ErrAuthentication
 	}
-	session, err := service.store.ResolveSession(ctx, credentialHash(secret), service.now())
-	if err == nil && !service.admits(audience, session.Account) {
-		return Session{}, ErrAuthentication
-	}
-	return session, err
+	return service.store.ResolveSession(ctx, credentialHash(secret), service.now())
 }
 
 func (service *Service) Logout(ctx context.Context, secret string) error {
@@ -474,19 +453,19 @@ func (service *Service) issuePasswordReset(ctx context.Context, account Account)
 	return account, secret, nil
 }
 
-// PendingPasswordReset resolves a reset link for an audience's reset page.
-func (service *Service) PendingPasswordReset(ctx context.Context, audience Audience, secret string) (Account, error) {
-	credential, err := service.passwordReset(ctx, audience, secret)
+// PendingPasswordReset resolves a reset link for the reset page.
+func (service *Service) PendingPasswordReset(ctx context.Context, secret string) (Account, error) {
+	credential, err := service.passwordReset(ctx, secret)
 	return credential.Account, err
 }
 
 // CompletePasswordReset sets a new password from a reset link and revokes the
 // account's browser sessions; its API tokens are unaffected.
-func (service *Service) CompletePasswordReset(ctx context.Context, audience Audience, secret, password string) error {
+func (service *Service) CompletePasswordReset(ctx context.Context, secret, password string) error {
 	if err := validatePassword(password); err != nil {
 		return err
 	}
-	credential, err := service.passwordReset(ctx, audience, secret)
+	credential, err := service.passwordReset(ctx, secret)
 	if err != nil {
 		return err
 	}
@@ -497,9 +476,9 @@ func (service *Service) CompletePasswordReset(ctx context.Context, audience Audi
 	return service.store.CompletePasswordReset(ctx, credentialHash(secret), credential.Hash, hash, service.now())
 }
 
-// passwordReset resolves a pending reset; links for another audience's
-// accounts are ErrNotFound, like unknown ones.
-func (service *Service) passwordReset(ctx context.Context, audience Audience, secret string) (PasswordCredential, error) {
+// passwordReset resolves a pending reset; links for accounts that no longer
+// use a password are ErrNotFound, like unknown ones.
+func (service *Service) passwordReset(ctx context.Context, secret string) (PasswordCredential, error) {
 	if len(secret) != 43 {
 		return PasswordCredential{}, ErrNotFound
 	}
@@ -507,7 +486,7 @@ func (service *Service) passwordReset(ctx context.Context, audience Audience, se
 	if err != nil {
 		return PasswordCredential{}, err
 	}
-	if credential.Account.Method != MethodPassword || !service.admits(audience, credential.Account) {
+	if credential.Account.Method != MethodPassword {
 		return PasswordCredential{}, ErrNotFound
 	}
 	return credential, nil
@@ -595,7 +574,7 @@ func (service *Service) DeleteAccount(ctx context.Context, actorID, accountID st
 }
 
 // SetAdmin grants or removes the admin role. Removing it ends the account's
-// console sessions at their next request.
+// administrative access at its next request.
 func (service *Service) SetAdmin(ctx context.Context, actorID, accountID string, admin bool) error {
 	if actorID == accountID {
 		return ErrForbidden

@@ -205,9 +205,10 @@ owner. See [development.md](development.md) for isolated checkout commands.
 - `reviewservice`: shared snapshot reads, comments, marks and capability checks.
 - `reviewdata`: storage-independent identities, results and errors.
 - `reviewsession`: a resolved review and its source/policy capabilities.
-- `identityservice`: account, sign-in method and audience (app members or
-  console admins), password, reset link, session, API-token, admin role,
-  account administration, invite, app admission and Google sign-in policies.
+- `identityservice`: account, sign-in method, password, reset link, session,
+  API-token, admin role and who administers (`Administers`), account
+  administration, first-admin setup, invite, app admission and Google sign-in
+  policies.
 - `oauthservice`: OAuth 2.1 authorization for MCP clients, with diffx-server
   as both authorization server and protected resource: client identification
   (metadata documents and dynamic registration), redirect, PKCE, resource and
@@ -284,13 +285,11 @@ owner. See [development.md](development.md) for isolated checkout commands.
   member authentication, OAuth protocol routes and worker composition; `authhttp`: browser
   authentication HTTP shared by remote transports (session cookie, CSRF,
   problem and identity error mapping, sign-in admission and rate limiting,
-  deployment probes); `consoleserver`: the admin console transport and
-  composition (`diffx-console`), which composes identity for the console
-  audience over the server's store and runs no workers or review services.
+  deployment probes).
 - `config`, `processlock`, `browser`, `version`: configuration and private state
   paths (`StateDir`, honouring `DIFFX_RUNTIME_DIR`), process ownership,
   browser launch and build metadata; `processmetrics`: server process metrics;
-  `webui`, `consoleui`: embedded app and console assets. `testsupport` is test-only. `storetest` is the
+  `webui`: embedded app assets. `testsupport` is test-only. `storetest` is the
   test-only behavioral contract every review store runs for shared content and
   review operations; identity, stream and patch digest rules live in
   `ingestion` and `review`, so stores never derive them independently.
@@ -323,18 +322,20 @@ are hints: after a lost session the listener reconnects with backoff, asks
 every active owner's clients to reload and reloads settings, and the worker
 keeps polling.
 Identity service owns credential, administration and admission rules,
-including sign-in policy, admin roles and the last-admin guard; each entry
-point composes its audience (members for `diffx-server`, admins for the
-console), and transports own cookies, CSRF and route permissions. Admission
+including sign-in policy, admin roles and the last-admin guard. Every account
+authenticates to the same app; admin authority is `identityservice.Administers`,
+and transports own cookies, CSRF and route permissions. Admission
 settings are database state, not configuration: `pgstore` owns the settings
 row, its notification and the in-transaction check (`FOR SHARE`) that account
 creation through open signup, password signup and password invite acceptance
 repeats; `remoteserver` loads a snapshot before serving and composes its
-reload task, keeping the last snapshot when a reload fails; the console reads
-and writes the row directly, uncached. `diffx-server` serves the same
-administration API to admins' browser sessions: `identityservice.Administers`
-owns who administers, and the transport answers every other caller like an
-unknown route.
+reload task, keeping the last snapshot when a reload fails; admin writes go
+through the store and reach every replica by notification. `diffx-server`
+serves the administration API (`/api/v2/admin/*`) to admins' browser sessions
+only and answers every other caller like an unknown route. While no admin
+exists, `remoteserver.Run` issues a first-admin setup secret at each start and
+logs its link; the secret is one database row, so each replica start replaces
+it.
 
 The frontend identity owner loads the explicit server mode before mounting review
 state. Distributed login and settings work without any observations. Account
@@ -549,7 +550,7 @@ durable queue. It holds credentials, so it is read only from the environment,
 never a file or flag, and diagnostics never echo it. App admission lives in the
 database, not configuration: startup refuses the removed `DIFFX_SERVER_SIGNUP`
 and `DIFFX_SERVER_PASSWORD_SIGNIN` and file keys `signup` and
-`passwordSignIn`, naming the console setting that replaces each.
+`passwordSignIn`, naming the Admin setting in the app that replaces each.
 `DIFFX_SERVER_AUTH_RATE_LIMIT` (default off) and `DIFFX_SERVER_CLIENT_IP_HEADER`
 are also environment only, because trusting a client IP header is a property of
 the deployment's ingress, not of a portable config file. `authhttp` owns the
@@ -557,18 +558,6 @@ limit and the header parsing; `pgstore` owns the atomic per-client fixed-window
 counter in an UNLOGGED table, which replicas share and which loses only counts
 on a crash. Only remote composition serves `/healthz` and `/readyz`; local mode
 has no deployment probes.
-
-`cmd/diffx-console` composes the admin console from `DIFFX_CONSOLE_*`
-environment only: its own listener (loopback 7970), the server's database URL,
-its origin, the app's origin for invite and member reset links, and its own
-Google client whose callback is on the console origin. It migrates through
-`pgstore` under the same advisory lock as the server, so either binary may start
-first. Account and admission settings changes reach server replicas through
-the store's `diffx_account` and `diffx_settings` notifications, not through any
-call between the binaries. The
-console has its own OpenAPI contract (`packages/console-api`, `/api/v1/*`) and
-app (`apps/console`); it shares UI primitives through `packages/ui`, never app
-code or the server contract.
 
 Personal CLI configuration keeps modes in separate namespaces so one machine runs
 both compositions at once: `local.*` and `DIFFX_LOCAL_*` configure only

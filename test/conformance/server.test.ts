@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createECDH, createHash, randomBytes } from "node:crypto";
+import { createECDH, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import pg from "pg";
 import { createApiClient } from "../../packages/api/src/client.ts";
 import { serverDatabase } from "./postgres.ts";
 import { conforms, freePort, waitForServer } from "./support.ts";
@@ -428,7 +427,7 @@ test("Go distribution implements the API contract", async (t) => {
     remoteBinary,
     ["--listen", `127.0.0.1:${remotePort}`],
     {
-      stdio: "ignore",
+      stdio: ["ignore", "ignore", "pipe"],
       env: {
         ...process.env,
         DIFFX_SERVER_DATABASE_URL: databaseUrl,
@@ -439,6 +438,22 @@ test("Go distribution implements the API contract", async (t) => {
     },
   );
   t.after(() => remoteServer.kill("SIGTERM"));
+  // Until an admin exists, each start logs a one-time setup link.
+  const setupLink = new RegExp(
+    `http://localhost:${remotePort}/setup#t=([A-Za-z0-9_-]{43})`,
+  );
+  const setupSecret = new Promise<string>((resolve, reject) => {
+    let log = "";
+    remoteServer.stderr?.setEncoding("utf8");
+    remoteServer.stderr?.on("data", (chunk: string) => {
+      log += chunk;
+      const secret = setupLink.exec(log)?.[1];
+      if (secret) resolve(secret);
+    });
+    remoteServer.once("exit", () =>
+      reject(new Error(`diffx-server exited without a setup link: ${log}`)),
+    );
+  });
   const remoteUrl = `http://127.0.0.1:${remotePort}`;
   await waitForServer(remoteUrl);
   const remote = createApiClient({ baseUrl: remoteUrl });
@@ -506,21 +521,9 @@ test("Go distribution implements the API contract", async (t) => {
     body: { token: "x".repeat(43) },
   });
   assert.equal(googleSetupWithoutConfig.response.status, 404);
-  // The setup secret is what diffx-server's startup would log; store one.
-  const setupSecret = randomBytes(32).toString("base64url");
-  const database = new pg.Client({ connectionString: databaseUrl });
-  await database.connect();
-  try {
-    await database.query(
-      "INSERT INTO admin_setup(token_hash, expires_at) VALUES ($1, now() + interval '1 hour')",
-      [createHash("sha256").update(setupSecret).digest("hex")],
-    );
-  } finally {
-    await database.end();
-  }
   const setup = await remote.POST("/api/v2/setup", {
     body: {
-      token: setupSecret,
+      token: await setupSecret,
       email: "contract-admin@example.com",
       password: "contract-password-000003",
     },
@@ -535,7 +538,7 @@ test("Go distribution implements the API contract", async (t) => {
   const adminHeaders = { Cookie: adminCookie, "X-CSRF-Token": adminCSRF };
   const reusedSetup = await remote.POST("/api/v2/setup", {
     body: {
-      token: setupSecret,
+      token: await setupSecret,
       email: "second-admin@example.com",
       password: "contract-password-000003",
     },

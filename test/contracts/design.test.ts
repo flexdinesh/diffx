@@ -324,10 +324,10 @@ test("the shared design system and every app enter the check", () => {
       `${ui}components`,
       `${web}components`,
       "apps/desktop/src",
-      "apps/console/src/new",
+      "apps/another/src/new",
     ])
       mkdirSync(join(directory, root), { recursive: true });
-    mkdirSync(join(directory, "apps/console/public"));
+    mkdirSync(join(directory, "apps/another/public"));
     writeFileSync(
       join(directory, web, "components/shared.css"),
       ".shared { color: red }",
@@ -338,11 +338,11 @@ test("the shared design system and every app enter the check", () => {
     );
     writeFileSync(join(directory, ui, "components/x.css"), ".x { color: red }");
     writeFileSync(
-      join(directory, "apps/console/src/new/control.css"),
+      join(directory, "apps/another/src/new/control.css"),
       ".new { color: red }",
     );
     writeFileSync(
-      join(directory, "apps/console/public/x.css"),
+      join(directory, "apps/another/public/x.css"),
       ".x { color: red }",
     );
     assert.deepEqual(
@@ -350,7 +350,7 @@ test("the shared design system and every app enter the check", () => {
       [
         `${ui}components/x.css`,
         `${web}components/shared.css`,
-        "apps/console/src/new/control.css",
+        "apps/another/src/new/control.css",
         "apps/desktop/src/launch.css",
       ],
     );
@@ -545,7 +545,7 @@ test("feature files render primitives instead of raw form controls", () => {
       "packages/review-app/src/SharedRow.tsx",
       "packages/review-app/src/components/SharedControl.tsx",
       "apps/desktop/src/DesktopLaunch.tsx",
-      "apps/console/src/Members.tsx",
+      "apps/another/src/Members.tsx",
       "packages/ui/src/gallery/Gallery.tsx",
       "packages/ui/src/components/ui/button.tsx",
     ]) {

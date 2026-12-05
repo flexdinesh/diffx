@@ -130,7 +130,7 @@ func TestAdminSetupPersistsAndRunsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	other, _ := member(t, store, "other")
-	if _, err := service.Login(ctx, identityservice.AudienceMembers, "other@example.com", ""); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.Login(ctx, "other@example.com", ""); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("Google account password login: %v", err)
 	}
 	if err := service.ChangePassword(ctx, other.ID, "", "member password is valid"); !errors.Is(err, identityservice.ErrAuthentication) {
@@ -160,13 +160,13 @@ func TestAdminSetupPersistsAndRunsOnce(t *testing.T) {
 	if required, err := service.SetupRequired(ctx); err != nil || required {
 		t.Fatalf("setup still required: %v %v", required, err)
 	}
-	if _, err := service.Login(ctx, identityservice.AudienceConsole, "admin@example.com", adminPassword); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.Login(ctx, "admin@example.com", adminPassword); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("old password accepted: %v", err)
 	}
-	if _, err := service.Login(ctx, identityservice.AudienceConsole, "ADMIN@EXAMPLE.COM", "changed password is valid"); err != nil {
+	if _, err := service.Login(ctx, "ADMIN@EXAMPLE.COM", "changed password is valid"); err != nil {
 		t.Fatalf("restart replaced password: %v", err)
 	}
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceConsole, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.AuthenticateSession(ctx, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("password change retained session: %v", err)
 	}
 	identity, err := service.AuthenticateToken(ctx, token.Secret)
@@ -229,7 +229,7 @@ func TestNewPasswordAccountsRequireAndPersistEmail(t *testing.T) {
 				t.Fatalf("persisted password email: %q %v", persisted, err)
 			}
 			reopened := testsupport.Identity(t, openIdentityStore(t, conn.Config().ConnString()))
-			loggedIn, err := reopened.Login(ctx, identityservice.AudienceMembers, strings.ToUpper(email), adminPassword)
+			loggedIn, err := reopened.Login(ctx, strings.ToUpper(email), adminPassword)
 			if err != nil || loggedIn.Account != session.Account {
 				t.Fatalf("email login after reopen: %+v %v", loggedIn.Account, err)
 			}
@@ -316,7 +316,7 @@ func TestDisableAndDeleteAccount(t *testing.T) {
 	if err := service.DisableAccount(ctx, actor, account.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceMembers, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.AuthenticateSession(ctx, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("disabled session accepted: %v", err)
 	}
 	if _, err := service.AuthenticateToken(ctx, token.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
@@ -339,7 +339,7 @@ func TestDisableAndDeleteAccount(t *testing.T) {
 	if tokens, err := service.Tokens(ctx, account.ID); err != nil || len(tokens) != 0 {
 		t.Fatalf("enable restored credentials: %+v %v", tokens, err)
 	}
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceMembers, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.AuthenticateSession(ctx, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("enable restored session: %v", err)
 	}
 	if err := store.CreateSession(ctx, account.ID, "", "new-session", "csrf", time.Now().Add(time.Hour)); err != nil {
@@ -375,7 +375,7 @@ func TestSessionTokenIsolationExpiryAndRevocation(t *testing.T) {
 	ctx := context.Background()
 	first, session := member(t, store, "first")
 	second, _ := member(t, store, "second")
-	authenticated, err := service.AuthenticateSession(ctx, identityservice.AudienceMembers, session.Secret)
+	authenticated, err := service.AuthenticateSession(ctx, session.Secret)
 	if err != nil || authenticated.Account != first || authenticated.Secret != "" || authenticated.CSRFToken != session.CSRFToken {
 		t.Fatalf("session: %+v %v", authenticated, err)
 	}
@@ -396,7 +396,7 @@ func TestSessionTokenIsolationExpiryAndRevocation(t *testing.T) {
 	if token.Secret == another.Secret || token.ID == another.ID {
 		t.Fatal("tokens share identity")
 	}
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceMembers, token.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.AuthenticateSession(ctx, token.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("token accepted as browser session: %v", err)
 	}
 	if _, err := service.AuthenticateToken(ctx, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
@@ -440,7 +440,7 @@ func TestSessionTokenIsolationExpiryAndRevocation(t *testing.T) {
 	if err := service.Logout(ctx, session.Secret); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceMembers, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.AuthenticateSession(ctx, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("logout retained session: %v", err)
 	}
 }
@@ -521,16 +521,16 @@ func TestPasswordResetFencesConcurrentCredentialOperations(t *testing.T) {
 	if err != nil || reset.ID != account.ID || !reset.Admin {
 		t.Fatalf("reset: %+v %v", reset, err)
 	}
-	if pending, err := service.PendingPasswordReset(ctx, identityservice.AudienceConsole, secret); err != nil || pending.Email != "owner@example.com" {
+	if pending, err := service.PendingPasswordReset(ctx, secret); err != nil || pending.Email != "owner@example.com" {
 		t.Fatalf("pending reset: %+v %v", pending, err)
 	}
-	if err := service.CompletePasswordReset(ctx, identityservice.AudienceConsole, secret, "short"); !errors.Is(err, identityservice.ErrInvalidInput) {
+	if err := service.CompletePasswordReset(ctx, secret, "short"); !errors.Is(err, identityservice.ErrInvalidInput) {
 		t.Fatalf("weak password accepted: %v", err)
 	}
-	if err := service.CompletePasswordReset(ctx, identityservice.AudienceConsole, secret, "reset password is valid"); err != nil {
+	if err := service.CompletePasswordReset(ctx, secret, "reset password is valid"); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.CompletePasswordReset(ctx, identityservice.AudienceConsole, secret, "another password is valid"); !errors.Is(err, identityservice.ErrNotFound) {
+	if err := service.CompletePasswordReset(ctx, secret, "another password is valid"); !errors.Is(err, identityservice.ErrNotFound) {
 		t.Fatalf("reset link reused: %v", err)
 	}
 	if err := store.ReplacePassword(ctx, account.ID, stale.Hash, "stale-change"); !errors.Is(err, identityservice.ErrAuthentication) {
@@ -539,18 +539,18 @@ func TestPasswordResetFencesConcurrentCredentialOperations(t *testing.T) {
 	if err := store.CreateSession(ctx, account.ID, stale.Hash, "stale-session", "csrf", time.Now().Add(time.Hour)); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("stale login issued session: %v", err)
 	}
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceConsole, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
+	if _, err := service.AuthenticateSession(ctx, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
 		t.Fatalf("reset did not revoke session: %v", err)
 	}
 	if _, err := service.AuthenticateToken(ctx, token.Secret); err != nil {
 		t.Fatalf("reset revoked an API token: %v", err)
 	}
-	if _, err := service.Login(ctx, identityservice.AudienceConsole, "owner@example.com", "reset password is valid"); err != nil {
+	if _, err := service.Login(ctx, "owner@example.com", "reset password is valid"); err != nil {
 		t.Fatalf("reset password lost: %v", err)
 	}
 }
 
-func TestPasswordResetLinksExpireAndStayInTheirAudience(t *testing.T) {
+func TestPasswordResetLinksExpireAndNeedAPassword(t *testing.T) {
 	t.Parallel()
 	store, service, conn := identityStore(t)
 	ctx := context.Background()
@@ -569,16 +569,17 @@ func TestPasswordResetLinksExpireAndStayInTheirAudience(t *testing.T) {
 	if err != nil || account.Admin {
 		t.Fatalf("reset: %+v %v", account, err)
 	}
-	if _, err := service.PendingPasswordReset(ctx, identityservice.AudienceMembers, replaced); !errors.Is(err, identityservice.ErrNotFound) {
+	if _, err := service.PendingPasswordReset(ctx, replaced); !errors.Is(err, identityservice.ErrNotFound) {
 		t.Fatalf("replaced reset accepted: %v", err)
 	}
-	if _, err := service.PendingPasswordReset(ctx, identityservice.AudienceConsole, secret); !errors.Is(err, identityservice.ErrNotFound) {
-		t.Fatalf("member reset accepted by the console: %v", err)
+	// Members and admins share one reset page.
+	if pending, err := service.PendingPasswordReset(ctx, secret); err != nil || pending.Email != "member@example.com" {
+		t.Fatalf("member reset: %+v %v", pending, err)
 	}
 	if _, err := conn.Exec(ctx, `UPDATE diffx.password_resets SET expires_at=$1`, time.UnixMilli(time.Now().UnixMilli())); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.CompletePasswordReset(ctx, identityservice.AudienceMembers, secret, "reset password is valid"); !errors.Is(err, identityservice.ErrNotFound) {
+	if err := service.CompletePasswordReset(ctx, secret, "reset password is valid"); !errors.Is(err, identityservice.ErrNotFound) {
 		t.Fatalf("expired reset accepted: %v", err)
 	}
 	if err := store.PruneExpired(time.Now()); err != nil {
@@ -594,7 +595,7 @@ func TestPasswordResetLinksExpireAndStayInTheirAudience(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := closed.CompletePasswordReset(ctx, identityservice.AudienceMembers, secret, "reset password is valid"); err != nil {
+	if err := closed.CompletePasswordReset(ctx, secret, "reset password is valid"); err != nil {
 		t.Fatalf("reset refused with password signup off: %v", err)
 	}
 }
@@ -618,11 +619,11 @@ func TestSettingsGateNewAccountsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := open.Login(ctx, identityservice.AudienceConsole, "member@example.com", adminPassword); !errors.Is(err, identityservice.ErrAuthentication) {
-		t.Fatalf("member signed in to the console: %v", err)
+	if login, err := open.Login(ctx, "member@example.com", adminPassword); err != nil || login.Account.Admin {
+		t.Fatalf("member login: %+v %v", login, err)
 	}
-	if _, err := open.AuthenticateSession(ctx, identityservice.AudienceConsole, session.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
-		t.Fatalf("member session admitted by the console: %v", err)
+	if resolved, err := open.AuthenticateSession(ctx, session.Secret); err != nil || resolved.Account.Admin || open.Administers(resolved.Account) {
+		t.Fatalf("member session: %+v %v", resolved, err)
 	}
 	for _, settings := range []identityservice.Settings{{PasswordSignup: true}, {Signup: true}} {
 		testsupport.PutSettings(t, store, settings)
@@ -636,10 +637,10 @@ func TestSettingsGateNewAccountsOnly(t *testing.T) {
 	if closed.Settings().PasswordSignup {
 		t.Fatal("password signup still on")
 	}
-	if _, err := closed.Login(ctx, identityservice.AudienceMembers, "member@example.com", adminPassword); err != nil {
+	if _, err := closed.Login(ctx, "member@example.com", adminPassword); err != nil {
 		t.Fatalf("existing password login: %v", err)
 	}
-	if _, err := closed.AuthenticateSession(ctx, identityservice.AudienceMembers, session.Secret); err != nil {
+	if _, err := closed.AuthenticateSession(ctx, session.Secret); err != nil {
 		t.Fatalf("existing password session: %v", err)
 	}
 	if _, err := closed.AuthenticateToken(ctx, token.Secret); err != nil {
@@ -648,7 +649,7 @@ func TestSettingsGateNewAccountsOnly(t *testing.T) {
 	if err := closed.ChangePassword(ctx, session.Account.ID, adminPassword, "a changed password for test"); err != nil {
 		t.Fatalf("existing password change: %v", err)
 	}
-	if _, err := closed.AuthenticateSession(ctx, identityservice.AudienceMembers, admin.Secret); err != nil {
+	if _, err := closed.AuthenticateSession(ctx, admin.Secret); err != nil {
 		t.Fatalf("password admin refused by the web app: %v", err)
 	}
 	if accounts, err := closed.Accounts(ctx); err != nil || len(accounts) != 2 {
@@ -760,8 +761,8 @@ func TestAdminRoleChangesKeepAnEnabledAdmin(t *testing.T) {
 	ctx := context.Background()
 	first := setupAdmin(t, store, "first").Account
 	second, secondSession := member(t, store, "second")
-	if _, err := service.AuthenticateSession(ctx, identityservice.AudienceConsole, secondSession.Secret); !errors.Is(err, identityservice.ErrAuthentication) {
-		t.Fatalf("member admitted by the console: %v", err)
+	if session, err := service.AuthenticateSession(ctx, secondSession.Secret); err != nil || service.Administers(session.Account) {
+		t.Fatalf("member administers: %+v %v", session, err)
 	}
 	if err := service.SetAdmin(ctx, first.ID, second.ID, true); err != nil {
 		t.Fatal(err)
@@ -769,8 +770,8 @@ func TestAdminRoleChangesKeepAnEnabledAdmin(t *testing.T) {
 	if err := service.SetAdmin(ctx, first.ID, second.ID, true); err != nil {
 		t.Fatalf("grant twice: %v", err)
 	}
-	if session, err := service.AuthenticateSession(ctx, identityservice.AudienceConsole, secondSession.Secret); err != nil || !session.Account.Admin {
-		t.Fatalf("promoted admin refused by the console: %+v %v", session, err)
+	if session, err := service.AuthenticateSession(ctx, secondSession.Secret); err != nil || !session.Account.Admin {
+		t.Fatalf("promoted admin not administering: %+v %v", session, err)
 	}
 	summaries, err := service.AccountSummaries(ctx)
 	if err != nil || len(summaries) != 2 || !summaries[0].Admin || !summaries[1].Admin || summaries[1].Method != identityservice.MethodGoogle || summaries[1].Email != "second@example.com" {

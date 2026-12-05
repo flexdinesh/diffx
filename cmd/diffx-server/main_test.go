@@ -259,7 +259,7 @@ func TestRemovedSignInSettingsRefuseStartup(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"signup":false}`), 0o400); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := parseSettings([]string{"--config-file", path}, io.Discard); err == nil || !strings.Contains(err.Error(), "console's Settings") {
+	if _, _, err := parseSettings([]string{"--config-file", path}, io.Discard); err == nil || !strings.Contains(err.Error(), "Admin → Access settings") {
 		t.Fatalf("removed config key accepted: %v", err)
 	}
 	t.Setenv("DIFFX_SERVER_PASSWORD_SIGNIN", "false")

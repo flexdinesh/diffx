@@ -1146,8 +1146,8 @@ mark; they are brighter than `--error` and `--success` and never carry status.
 
 `apps/web/public/icons` holds the remote server's app icons. `icon.svg` is the
 favicon in the small drawing, on `#f4f5f7`, switching to `#06080c` under
-`prefers-color-scheme: dark`; `apps/console/public/icon.svg` and
-`docs-website/public/icon.svg` are the same file. Rasters cannot switch, so they
+`prefers-color-scheme: dark`; `docs-website/public/icon.svg` is the same
+file. Rasters cannot switch, so they
 stay on near-black: `icon-app.svg` is the source of `icon-192.png`,
 `icon-512.png` and the desktop icons (`diffx-desktop.png` at 512,
 `diffx-desktop.icns` holding 128 to 1024). `icon-maskable.svg` is full-bleed with

@@ -227,13 +227,11 @@ func (service *Service) startGoogle(ctx context.Context, flow GoogleFlow) (strin
 }
 
 // CompleteGoogle finishes authorization in the browser that started it. A
-// linked Google subject signs in to an audience that admits it, keeping its
-// account when the email changes. For the web app, an invite flow creates the
-// account when Google verified the invited email, and open signup creates one
-// for any verified email. The console creates no members. A setup flow,
-// started from the setup secret, creates or promotes the first admin for
-// either audience.
-func (service *Service) CompleteGoogle(ctx context.Context, audience Audience, state, binding, code string) (Session, error) {
+// linked Google subject signs in, keeping its account when the email changes.
+// An invite flow creates the account when Google verified the invited email,
+// and open signup creates one for any verified email. A setup flow, started
+// from the setup secret, creates or promotes the first admin.
+func (service *Service) CompleteGoogle(ctx context.Context, state, binding, code string) (Session, error) {
 	if service.google == nil {
 		return Session{}, ErrGoogleDisabled
 	}
@@ -259,16 +257,13 @@ func (service *Service) CompleteGoogle(ctx context.Context, audience Audience, s
 		return service.completeGoogleSetup(ctx, flow.SetupHash, identity, account, disabled, err)
 	}
 	if err == nil {
-		if disabled || !service.admits(audience, account) {
+		if disabled {
 			return Session{}, ErrAuthentication
 		}
 		return service.issueSession(ctx, account, "")
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return Session{}, err
-	}
-	if audience == AudienceConsole {
-		return Session{}, ErrNoAccount
 	}
 	if flow.InviteID != "" {
 		return service.acceptInvite(ctx, flow.InviteID, identity)

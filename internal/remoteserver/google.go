@@ -156,7 +156,7 @@ func (remote *transport) googleCallbackRoute(w http.ResponseWriter, r *http.Requ
 	if cookie, err := r.Cookie(flowCookie); err == nil {
 		binding = cookie.Value
 	}
-	session, err := remote.identity.CompleteGoogle(r.Context(), identityservice.AudienceMembers, query.Get("state"), binding, query.Get("code"))
+	session, err := remote.identity.CompleteGoogle(r.Context(), query.Get("state"), binding, query.Get("code"))
 	outcome := ""
 	switch {
 	case err == nil:

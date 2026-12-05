@@ -73,7 +73,7 @@ func loadSettings(ctx context.Context, identity *identityservice.Service) error 
 		return err
 	}
 	if !identity.GoogleEnabled() && !settings.PasswordSignup {
-		log.Printf("diffx-server: no one new can join: Google sign-in is not configured and password signup is off in the console's Settings")
+		log.Printf("diffx-server: no one new can join: Google sign-in is not configured and password signup is off in the app's Admin → Access settings")
 	}
 	return nil
 }

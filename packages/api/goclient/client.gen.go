@@ -1181,13 +1181,13 @@ type Bootstrap1 struct {
 	GoogleEnabled bool           `json:"googleEnabled"`
 	Mode          Bootstrap1Mode `json:"mode"`
 
-	// PasswordSignupEnabled Whether new accounts can choose a password, by signup (with signupEnabled) or invite. Admins set it in the console. Existing password accounts always sign in, reset and change their password.
+	// PasswordSignupEnabled Whether new accounts can choose a password, by signup (with signupEnabled) or invite. Admins set it in Admin settings. Existing password accounts always sign in, reset and change their password.
 	PasswordSignupEnabled bool `json:"passwordSignupEnabled"`
 
-	// PublicPullRequests Whether anyone, signed in or not, can open read-only previews of public GitHub pull requests. Admins turn it on in the console; it also needs the server's GitHub integration and public installation.
+	// PublicPullRequests Whether anyone, signed in or not, can open read-only previews of public GitHub pull requests. Admins turn it on in Admin settings; it also needs the server's GitHub integration and public installation.
 	PublicPullRequests bool `json:"publicPullRequests"`
 
-	// SignupEnabled Whether people can create accounts without an invite. Admins set it in the console; invites work either way.
+	// SignupEnabled Whether people can create accounts without an invite. Admins set it in Admin settings; invites work either way.
 	SignupEnabled bool                           `json:"signupEnabled"`
 	User          nullable.Nullable[AccountUser] `json:"user"`
 }
@@ -3471,13 +3471,13 @@ type ClientInterface interface {
 	// LookupPasswordResetWithBody performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 	LookupPasswordResetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupPasswordReset performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 	LookupPasswordReset(ctx context.Context, body LookupPasswordResetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPublicContext performs a GET /api/v2/public/contexts/{contextId} (the `GetPublicContext` operationId) request.
@@ -5148,7 +5148,7 @@ func (c *Client) CompletePasswordReset(ctx context.Context, body CompletePasswor
 // LookupPasswordResetWithBody performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request,
 // with any type of body and a specified content type.
 //
-// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 func (c *Client) LookupPasswordResetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLookupPasswordResetRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -5164,7 +5164,7 @@ func (c *Client) LookupPasswordResetWithBody(ctx context.Context, contentType st
 // LookupPasswordReset performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 func (c *Client) LookupPasswordReset(ctx context.Context, body LookupPasswordResetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLookupPasswordResetRequest(c.Server, body)
 	if err != nil {
@@ -11400,7 +11400,7 @@ type ClientWithResponsesInterface interface {
 	// LookupPasswordResetWithBodyWithResponse performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	LookupPasswordResetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupPasswordResetResponse, error)
@@ -11408,7 +11408,7 @@ type ClientWithResponsesInterface interface {
 	// LookupPasswordResetWithResponse performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+	// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 	LookupPasswordResetWithResponse(ctx context.Context, body LookupPasswordResetJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupPasswordResetResponse, error)
 
 	// GetPublicContextWithResponse performs a GET /api/v2/public/contexts/{contextId} (the `GetPublicContext` operationId) request.
@@ -18844,7 +18844,7 @@ func (c *ClientWithResponses) CompletePasswordResetWithResponse(ctx context.Cont
 // LookupPasswordResetWithBodyWithResponse performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request,
 // with any type of body and a specified content type.
 //
-// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) LookupPasswordResetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupPasswordResetResponse, error) {
@@ -18858,7 +18858,7 @@ func (c *ClientWithResponses) LookupPasswordResetWithBodyWithResponse(ctx contex
 // LookupPasswordResetWithResponse performs a POST /api/v2/password-reset/lookup (the `LookupPasswordReset` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued from the console. The secret travels in the body so it stays out of request logs.
+// Distributed only. Resolve a pending password reset from its link's `#t=` secret, issued by an admin or `diffx-server user reset-password`. The secret travels in the body so it stays out of request logs.
 func (c *ClientWithResponses) LookupPasswordResetWithResponse(ctx context.Context, body LookupPasswordResetJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupPasswordResetResponse, error) {
 	rsp, err := c.LookupPasswordReset(ctx, body, reqEditors...)
 	if err != nil {

@@ -7,8 +7,11 @@ export { expect } from "./fixtures.ts";
 
 export type RemoteServer = {
   origin: string;
-  /** The server's own Postgres database, for seeding what the UI cannot. */
-  databaseUrl: string;
+  /**
+   * The first-admin setup link the server logs at startup while no admin
+   * exists; it stays pending otherwise.
+   */
+  setupLink: Promise<string>;
 };
 
 /**
@@ -41,7 +44,16 @@ export async function startRemoteServer(
     await database.drop();
   };
   try {
-    child.stderr.on("data", (chunk) => process.stderr.write(chunk));
+    child.stderr.setEncoding("utf8");
+    let log = "";
+    const setupLink = new Promise<string>((resolve) =>
+      child.stderr.on("data", (chunk: string) => {
+        process.stderr.write(chunk);
+        log += chunk;
+        const link = /\S+\/setup#t=[\w-]{43}/.exec(log)?.[0];
+        if (link) resolve(link);
+      }),
+    );
     // The server reports the bound listener once it serves.
     const address = await new Promise<string>((resolve, reject) => {
       const lines = createInterface({ input: child.stdout });
@@ -64,7 +76,7 @@ export async function startRemoteServer(
         resolve(listening);
       });
     });
-    return { origin: `http://${address}`, databaseUrl: database.url, stop };
+    return { origin: `http://${address}`, setupLink, stop };
   } catch (error) {
     await stop();
     throw error;

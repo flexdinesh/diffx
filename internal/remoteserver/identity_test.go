@@ -474,7 +474,7 @@ func TestRevocationAndExpiryCloseActiveStreams(t *testing.T) {
 			store, handler := identityHandler(t, Settings{InsecureCookies: true})
 			testsupport.RemoteAdmin(t, store, "alice@example.com", testPassword)
 			identity := testsupport.Identity(t, store)
-			session, err := identity.Login(t.Context(), identityservice.AudienceMembers, "alice@example.com", testPassword)
+			session, err := identity.Login(t.Context(), "alice@example.com", testPassword)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -512,7 +512,7 @@ func TestRevocationAndExpiryCloseActiveStreams(t *testing.T) {
 			case "reset":
 				var secret string
 				if _, secret, err = identity.ResetPasswordByEmail(t.Context(), "alice@example.com"); err == nil {
-					err = identity.CompletePasswordReset(t.Context(), identityservice.AudienceMembers, secret, "reset-password-123")
+					err = identity.CompletePasswordReset(t.Context(), secret, "reset-password-123")
 				}
 			case "revoke":
 				err = identity.RevokeToken(t.Context(), session.Account.ID, token.ID)

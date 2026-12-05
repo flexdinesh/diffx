@@ -289,7 +289,7 @@ merges, an overall median, and the oldest 50 still-open pull requests, over at
 most the newest 20,000 rows. Both ranges span at most 366 days and start no
 earlier than retained history; one ending before it is refused. History is pruned hourly once a pull
 request's last event is older than `app_settings.history_retention_days`
-(30–365, default 30), which admins set in the console.
+(30–365, default 30), which admins set in the app's Admin settings.
 
 `diffx-fetcher` runs in its own container and turns refresh intent into
 snapshots. It leases one pull request at a time from the server's internal
@@ -325,7 +325,7 @@ request at `/{owner}/{repo}/pull/{number}`, the github.com path on the diffx
 host, because a shared link should show the diff before asking for an account.
 Previews need the GitHub integration, `DIFFX_SERVER_GITHUB_PUBLIC_INSTALLATION_ID`
 naming an installation whose token reads public repositories, and, for
-anonymous readers, the console's "Public pull requests" setting
+anonymous readers, the Admin "Public pull requests" setting
 (`app_settings`, default off). Signed-in accounts, by browser session or API
 token, may always preview: they already use the server, and the setting
 guards it from anonymous load. Bootstrap reports `publicPullRequests` per
@@ -406,7 +406,7 @@ header, counted in the same Postgres fixed-window table as
 sign-in attempts so replicas share it. A refusal answers 429 with
 `Retry-After` until the window frees. Public routes need no CSRF token: they
 change no account state, and the same-origin check still applies. Public
-snapshots expire `public_retention_days` (console, 1–30, default 1) after
+snapshots expire `public_retention_days` (Admin settings, 1–30, default 1) after
 their last fresh fetch, read in the ingesting transaction; accounts keep
 `retentionDays`.
 
@@ -744,21 +744,24 @@ email-named password accounts kept theirs, and the sole legacy handle account
 owner; users never manage local identity. A remote server has no default
 credential. Each account has one sign-in method, fixed when it is created:
 Google (it has a Google identity) or password. Admin is a role on a regular
-account: admins use the app like any user and also sign in to the console
-(`diffx-console`, a separate binary and origin over the same database), which
-owns first-admin setup and account administration. `diffx-server` also serves
-the same administration API (`/api/v2/admin/*`) and first-admin setup
-(`/api/v2/setup`, `/api/v2/setup/google`), replacing the console; its admin
-routes answer only admins' browser sessions, re-checked as each request
+account: every account signs in to the same app, and admins also administer
+the server in its Settings' Admin group. `diffx-server` serves the
+administration API (`/api/v2/admin/*`) and first-admin setup (`/api/v2/setup`,
+`/api/v2/setup/google`); `identityservice.Administers` owns who administers.
+Admin routes answer only admins' browser sessions, re-checked as each request
 authenticates, and every other caller (anonymous, members, API tokens, OAuth
-bearers, invalid credentials) gets the app's unknown-route 404. Setup through
-`diffx-server` takes the secret the console logged; its Google setup returns to
-`/settings`. Admins come only from first-admin setup or promotion. Setup creates an email-and-password account or, with the console's own Google
-client, a Google account whose email Google verified; if that Google account
+bearers, invalid credentials) gets the app's unknown-route 404. While no admin
+exists, each `diffx-server` start stores a new hashed setup secret, valid for
+24 hours, and logs its link, `<public URL>/setup#t=…` (the listen address
+without a public URL); the secret is one row, so with several replicas only
+the most recently logged link works. Google setup uses the server's Google
+client and returns to `/settings`. Admins come only from first-admin setup or
+promotion. Setup creates an email-and-password account or, with Google
+configured, a Google account whose email Google verified; if that Google account
 already has an app account, setup makes it the admin instead. The setup secret is consumed once under the admin lock.
 
 Two admission settings, stored in Postgres (`app_settings`, one row), shape who
-joins the app; only admins change them, in the console's Settings page.
+joins the app; only admins change them, in the app's Admin → Access settings.
 `signup` lets anyone create an account without an invite; off, the app is
 invite-only. `passwordSignup` lets new accounts choose a password, by signup
 or invite acceptance. Password signup needs both. Both default on, on every
@@ -768,10 +771,10 @@ they sign in to the app, use sessions and API tokens, change their password and
 complete reset links, so the app's password login and reset routes are always
 present. The removed `DIFFX_SERVER_SIGNUP` and `DIFFX_SERVER_PASSWORD_SIGNIN`
 variables and config keys `signup` and `passwordSignIn` stop startup, naming
-the console setting that replaces each. The app's login offers Google first;
+the Admin setting that replaces each. The app's login offers Google first;
 it shows the password form while `passwordSignup` is on, otherwise behind a
-"Sign in with password" link. The console admits admins by password regardless
-of these settings. A refused login is indistinguishable from a wrong password.
+"Sign in with password" link. A refused login is indistinguishable from a wrong
+password.
 
 Each replica loads the settings before serving and reloads them on the
 `diffx_settings` notification, sent in the writing transaction, and on listener
@@ -782,7 +785,7 @@ account, so closing admission takes effect immediately. A replica that loads
 settings with Google unconfigured and `passwordSignup` off logs a warning: no
 one new can join.
 
-Invites come from the console and always create members. The link carries a
+Invites come from admins and always create members. The link carries a
 hashed one-time secret in its fragment, is shown once, expires after 48 hours
 and replaces that email's pending invite. Accepting with Google requires a
 verified email equal to the invite's;
@@ -799,13 +802,12 @@ cookie binds the flow to the starting browser and each state is consumed once.
 Without signup or an invite, a Google account cannot create an account. Without
 Google configuration, Google routes are absent.
 
-Password reset links come from the console, `diffx-server`'s admin API,
-`diffx-console user reset-password` or `diffx-server user reset-password
---email EMAIL` (reading the server's configuration). Links from `diffx-server`
-open the app's `/reset-password` for every account, admins included. A link carries a hashed one-time secret in its fragment,
+Password reset links come from the admin API or, offline, `diffx-server user
+reset-password --email EMAIL` (reading the server's configuration). Links open
+the app's `/reset-password` for every account, admins included. A link carries a hashed one-time secret in its fragment,
 expires after 24 hours and replaces the account's pending link. Completing it
 sets the password and revokes browser sessions, not API tokens, in one
-transaction; the app completes member links.
+transaction.
 
 Admins disable, enable or delete accounts other than their own, and promote or
 demote them. The store refuses, atomically under an advisory lock, any change
@@ -819,7 +821,7 @@ unavailable accounts.
 Passwords use salted Argon2id hashes. Browser login creates a revocable opaque
 seven-day server-side session in an HttpOnly, Secure, SameSite=Lax cookie. Unsafe
 browser requests require a session CSRF token, including account management.
-Server and console reject cross-origin and cross-site requests, except OAuth
+The server rejects cross-origin and cross-site requests, except OAuth
 callbacks and safe top-level document navigations to page routes, so links
 opened from email or other sites load; APIs, MCP and control stay same-origin.
 With a public URL, the server's OAuth protocol routes (metadata, token,
