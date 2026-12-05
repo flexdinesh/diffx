@@ -24,6 +24,7 @@ import {
   SettingsSectionAbsent,
   type SettingsSectionId,
 } from "./settings-layout.tsx";
+import { AdminSettings } from "./admin/sections.tsx";
 
 /** Rail placement on the panel, or the compact header on the shell canvas. */
 export function AccountButton({ variant }: { variant: "rail" | "shell" }) {
@@ -147,7 +148,7 @@ export function AuthPage({
 }
 
 /** Separates Google from the password form when both are offered. */
-function MethodSeparator() {
+export function MethodSeparator() {
   return <Separator className="my-6" />;
 }
 
@@ -241,15 +242,22 @@ export function SignUp() {
 }
 
 /**
- * Starts Google sign-in, accepting the invite when one is given. Secondary
- * beside a password form, so each page keeps one primary action.
+ * Starts Google sign-in, accepting the invite or setup link when one is
+ * given. Secondary beside a password form, so each page keeps one primary
+ * action.
  */
-function ContinueWithGoogle({
+export function ContinueWithGoogle({
   invite,
+  setup,
+  notFound,
   secondary = false,
   next = null,
 }: {
   invite?: string;
+  /** A first-admin setup link's secret. */
+  setup?: string;
+  /** Reported when the server answers 404, such as for a used link. */
+  notFound?: string;
   secondary?: boolean;
   /** The page the callback opens instead of `/`. */
   next?: ReturnPage | null;
@@ -260,14 +268,17 @@ function ContinueWithGoogle({
     setBusy(true);
     setError("");
     try {
-      const { data, error } =
-        invite === undefined
-          ? await api.POST("/api/v2/auth/google", {
-              body: next ? { next } : {},
-            })
-          : await api.POST("/api/v2/invites/google", {
-              body: { token: invite },
-            });
+      const { data, error, response } =
+        setup !== undefined
+          ? await api.POST("/api/v2/setup/google", { body: { token: setup } })
+          : invite === undefined
+            ? await api.POST("/api/v2/auth/google", {
+                body: next ? { next } : {},
+              })
+            : await api.POST("/api/v2/invites/google", {
+                body: { token: invite },
+              });
+      if (notFound && response.status === 404) throw new Error(notFound);
       if (!data)
         throw new Error(
           errorDetail(error, "Unable to start Google sign-in. Try again."),
@@ -302,7 +313,7 @@ function ContinueWithGoogle({
  * never reaches a request URL or the back button. Another link opened in this
  * tab changes only the fragment.
  */
-function useFragmentToken(path: string) {
+export function useFragmentToken(path: string) {
   const [token, setToken] = useState(
     () => new URLSearchParams(window.location.hash.slice(1)).get("t") ?? "",
   );
@@ -553,27 +564,31 @@ export function ResetPassword() {
 }
 
 /** Email and password sign-in or account creation. */
-function CredentialForm({
+export function CredentialForm({
   path,
   token = "",
   invitedEmail,
   submitLabel,
   failure,
+  notFound,
   autoFocus = false,
   next = null,
 }: {
   path:
     | "/api/v2/auth/login"
     | "/api/v2/auth/signup"
-    | "/api/v2/invites/password";
+    | "/api/v2/invites/password"
+    | "/api/v2/setup";
   token?: string;
   invitedEmail?: string;
   submitLabel: string;
   failure: string;
+  /** Reported when the server answers 404, such as for a used link. */
+  notFound?: string;
   /** Focuses the email field when the form appears on request. */
   autoFocus?: boolean;
   /** The page to open once signed in; otherwise the app's home. */
-  next?: ReturnPage | null;
+  next?: string | null;
 }) {
   const { establish } = useIdentity();
   const [email, setEmail] = useState(invitedEmail ?? "");
@@ -587,10 +602,13 @@ function CredentialForm({
     setBusy(true);
     setError("");
     try {
-      const { data, error } =
+      const { data, error, response } =
         path === "/api/v2/invites/password"
           ? await api.POST(path, { body: { token, email, password } })
-          : await api.POST(path, { body: { email, password } });
+          : path === "/api/v2/setup"
+            ? await api.POST(path, { body: { token, email, password } })
+            : await api.POST(path, { body: { email, password } });
+      if (notFound && response.status === 404) throw new Error(notFound);
       if (!data) throw new Error(errorDetail(error, failure));
       const bootstrap = readBootstrap(data);
       if (
@@ -750,6 +768,7 @@ export function AccountSettings({
         ) : (
           <SettingsSectionAbsent id="password" />
         )}
+        <AdminSettings admin={user.admin} />
       </SettingsLayout>
     </AccountPage>
   );

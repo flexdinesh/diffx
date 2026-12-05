@@ -80,9 +80,17 @@ cover, filmed by `mise run readme:cover` from the dev-only
 path, including `/signin`, renders sign-in (sign-out and expired sessions
 return to `/signin`):
 Google first, and the password form while password signup is on, otherwise
-behind a "Sign in with password" link (bootstrap `passwordSignupEnabled`). The app has no admin
-pages; admins use the console. Invite and reset pages read their secret from the
-fragment and drop it from history before any request. Account changes dispose workspace requests and event streams.
+behind a "Sign in with password" link (bootstrap `passwordSignupEnabled`).
+Signed out, `/setup` renders the first-admin setup page from the link
+diffx-server logs. Admins (bootstrap `user.admin`) administer the server in
+Settings' Admin group: Members, Invites and Access (`/settings/members`,
+`/settings/invites`, `/settings/access`) over `/api/v2/admin/*`. `admin/`
+owns them; `admin/sections.tsx` is the only part in the main bundle, and the
+sections' bodies and the setup page load with `React.lazy`, so only admins
+and `/setup` fetch their code. Members who are not admins have no Admin group
+and its pages redirect like other absent sections. Invite, reset and setup
+pages read their secret from the fragment and drop it from history before any
+request. Account changes dispose workspace requests and event streams.
 Local mode bypasses account flows. Consumers subscribe through domain hooks for diff source,
 navigation, draft, review, reviewed files, and collapse state. Collapsed diff
 files (per stream and scope), closed tree folders and Hide reviewed files (per

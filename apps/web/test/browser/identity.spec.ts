@@ -135,7 +135,7 @@ test("open signup creates a password account with a password section", async ({
 
 test("closed signup renders sign-in at the signup page", async ({ page }) => {
   await remote(page, false, { googleEnabled: true });
-  for (const path of ["/signup", "/setup"]) {
+  for (const path of ["/signup"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);

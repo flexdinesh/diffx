@@ -179,8 +179,9 @@ measured elements or replace the application tokens with framework defaults.
 
 - Settings offers three base themes (System, Light, Dark) and 22 palette
   themes. Each palette theme has a fixed mode. The choice is saved per
-  browser (`theme-v2`); `index.html` applies it before the app renders and keeps
-  its palette id lists synchronized with `theme.ts`.
+  browser (`theme-v2`); the blocking `public/theme.js` script, loaded from
+  `index.html`, applies it before the app renders and keeps its palette id
+  lists synchronized with `theme.ts`.
 - Palettes keep each theme's background, foreground and accent identity, then
   tune derived roles (muted, secondary, control border, on-accent, status and
   syntax colors) until every pairing meets WCAG AA. `design-refresh.spec.ts`
@@ -896,14 +897,18 @@ at `/design.html` (see `docs/frontend.md`).
 
 - Settings (remote server only) is one page per section:
   `/settings/tokens`, `/settings/agents`, `/settings/github`,
-  `/settings/notifications` and `/settings/password`. `/settings`, unknown pages and sections this server or
-  account lacks open API tokens. Below the account header, the full-width pane
+  `/settings/notifications` and `/settings/password`, plus
+  `/settings/members`, `/settings/invites` and `/settings/access` for admins.
+  `/settings`, unknown pages and sections this server or account lacks
+  (including Admin pages for members who are not admins) open API tokens. Below the account header, the full-width pane
   scrolls so its scrollbar meets the window edge; the header's email keeps the
   diff gutter and truncates. Content is bounded at 64rem: a sticky 10rem
   section nav beside the account summary and the current section.
 - The section nav lists only sections that exist (GitHub and Notifications
   stay absent on servers without them) as `rail` link buttons, marking the
-  current page with `aria-current="page"`, as in the console. A link changes
+  current page with `aria-current="page"`. Admins see a second group below,
+  named by a muted “Admin” label, that lists Members, Invites and Access.
+  A link changes
   the URL, keeps focus and shows its section from the top; the nav never
   follows scrolling. Below 768px it becomes a wrapping row between the summary
   and the section.
@@ -911,19 +916,20 @@ at `/design.html` (see `docs/frontend.md`).
   account email (“with Google” for Google accounts), and an outline “Sign out”
   at the trailing edge.
 - Sections follow in a fixed order: API tokens, Connected agents, GitHub,
-  Notifications, Password (password accounts). Each sits above a separator in two columns,
+  Notifications, Password (password accounts), then for admins Members,
+  Invites and Access. Each sits above a separator in two columns,
   its `h2` and one short `--text-secondary` description in a 14rem column
   beside its state and controls; below 1012px they stack. Subsections use
   `h3`. Async feedback uses an always-mounted `role="status"` paragraph;
   failures use `ErrorState`.
 - At most one filled primary action per page: the open token form's “Create
-  token”, “Connect GitHub”, or “Turn on notifications”. Other actions are
+  token”, “Connect GitHub”, “Turn on notifications”, or “Create invite”. Other actions are
   outline or ghost.
-- Rows that can be removed (tokens, connected agents, other devices) and the
-  GitHub connection
-  keep their action in one ghost `…` menu (“Actions for {name}”), as in the
-  console; Revoke…, Remove… and Disconnect… confirm with `ConfirmDialog`, the
-  only place they turn red.
+- Rows with actions (tokens, connected agents, other devices, members,
+  pending invites) and the GitHub connection keep them in one ghost `…` menu
+  (“Actions for {name}”); a removing action sits last, after a separator when
+  others precede it. Revoke…, Remove…, Disconnect…, Disable… and Delete…
+  confirm with `ConfirmDialog`, the only place they turn red.
 - API tokens list first: name, then muted kind and expiry (expired in
   `--warning` with text) and created and last-used dates. An outline “New
   token” opens the form in place and focuses Token name; Access and Expires
@@ -977,9 +983,38 @@ at `/design.html` (see `docs/frontend.md`).
   devices list label, added and last-notified dates and a `…` menu with Remove….
   No banners or counters advertise notifications elsewhere.
 
+#### Admin settings
+
+- The Admin group's sections follow the account sections' rules and load
+  their code only for admins; while it loads, a section shows its “Loading
+  members…” status line under its title.
+- Members lists every account as a separated row: the medium-weight email with
+  status `Badge`s (You in neutral, Admin in `accent`, Disabled in `warning`),
+  then a muted line with the sign-in method and join date. The `…` menu holds
+  Make admin or Remove admin, Create reset link (password accounts), Enable or
+  Disable…, then Delete…. The signed-in admin's row has no menu, so nobody
+  demotes, disables or deletes themselves. Role changes, enabling and reset
+  links act at once and report through the always-mounted status.
+- Invites opens with one paragraph on how invites work, then the email form
+  whose “Create invite” is the page's primary action, then “Sent invites”
+  (`h3`): the email, then a status `Badge` (Pending in `accent`, Used in
+  `success`, Expired and Revoked neutral) beside a muted detail. Pending rows
+  hold Revoke… in their `…` menu. Invites never make admins.
+- Invite and reset links appear once, in a `--panel` status panel above the
+  list: an `h3`, when the link works until, the link in monospace, an outline
+  “Copy link” and a ghost “Dismiss link”.
+- Access groups its controls under `h3`s: Who can join (Open signup, Password
+  signup), Public previews (Public pull requests, Public retention and the
+  server requirements in muted text) and History (History retention). Each
+  `ui/checkbox` saves every setting at once; retention days save with their
+  outline button after range checks that show an inline field error and do
+  not save. Success announces “Settings saved.”; failure keeps the saved value
+  with `ErrorState`.
+
 ### Sign-in pages
 
-- Sign-in, signup, invite and reset pages share one narrow `auth-page` column:
+- Sign-in, signup, invite, reset and first-admin setup (`/setup`) pages share
+  one narrow `auth-page` column:
   the brand link, an `h1`, short `--text-secondary` prose, then the methods the
   server enables. Google comes first; beside a password form it is an outline
   button so the form's submit stays the one primary action, and a separator
@@ -991,6 +1026,9 @@ at `/design.html` (see `docs/frontend.md`).
   email validation and space for addresses up to 254 characters. Invite acceptance
   fixes Email to the invited address. Sign-in uses Email; accounts have no
   username.
+- First-admin setup offers Google, as an outline button, beside its password
+  form when the server configures Google. A used or expired link reports so in
+  place with an `ErrorState`; success signs in and opens Settings › Members.
 - Pages for a method the server turned off render sign-in, like unknown paths.
   Link secrets come from the fragment and leave history before any request.
 - On a remote server, signed-out `/` is always the
@@ -1096,27 +1134,6 @@ feature at work, in the same world as the app.
   recovery: "Sign in" (to Settings > GitHub) signed out, "Open Settings" for a
   member without a GitHub connection, each beside "Open on GitHub". Once the
   reader's access was refused too, it offers "Open on GitHub" and Retry.
-
-### Console
-
-- The admin console (`apps/console`) is an Operate surface in this system's
-  world: the same tokens, type and primitives, light or dark by the system
-  theme, no palette picker. It is a document, not a workspace: the page
-  scrolls under a sticky `--panel` header with the brand (“diffx Console”),
-  the section links Accounts, Invites, Settings and Admin as `rail` link buttons
-  (`aria-current="page"` marks the section), and the admin's email,
-  hidden on narrow screens.
-- Each section is one reading column (48rem) with an `h1`, short
-  `--text-secondary` prose, then its form and list. Lists use separated rows:
-  the name with status badges (You, Admin in accent, Disabled in warning,
-  invite status), a muted detail line, and trailing actions. Account actions
-  sit in one ghost `…` menu per row; the signed-in admin's row has none.
-  Disable, delete and revoke confirm with `ConfirmDialog`; role changes,
-  enabling and reset links act at once and report through an always-mounted
-  `role="status"` paragraph.
-- Invite and reset links appear once, in a `--panel` status panel with the
-  link in monospace, outline “Copy link” and ghost “Dismiss link”.
-- Signed-out pages (sign-in, setup, reset) follow the sign-in pages above.
 
 ## Logo and app icons
 
