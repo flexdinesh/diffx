@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import type {} from "./webmcp-current.d.ts";
 import { WorkerPoolContextProvider } from "@pierre/diffs/react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { App } from "./App.tsx";
 import { AppearanceProvider } from "./appearance-context.tsx";
 import { SidebarProvider } from "./sidebar-context.tsx";
@@ -55,6 +55,11 @@ import { HistoryPage } from "./HistoryPage.tsx";
 import { historyRoute } from "./history.ts";
 import { TooltipProvider } from "@diffx/ui/components/ui/tooltip";
 
+// Only `/setup` fetches the first-admin setup page's code.
+const Setup = lazy(() =>
+  import("./admin/setup.tsx").then((module) => ({ default: module.Setup })),
+);
+
 export interface ReviewApplicationProps {
   platform: ApplicationPlatform;
 }
@@ -106,7 +111,8 @@ function ApplicationRoutes({ platform }: ReviewApplicationProps) {
         (path === "/signin" ||
           path === "/signup" ||
           path === "/invite" ||
-          path === "/reset-password")));
+          path === "/reset-password" ||
+          path === "/setup")));
   useEffect(() => {
     if (!misplaced) return;
     window.history.replaceState(null, "", "/");
@@ -141,6 +147,12 @@ function ApplicationRoutes({ platform }: ReviewApplicationProps) {
     if (path === "/signup" && signupOpen(state.bootstrap)) return <SignUp />;
     if (path === "/invite") return <InviteSignUp />;
     if (path === "/reset-password") return <ResetPassword />;
+    if (path === "/setup")
+      return (
+        <Suspense fallback={<IdentityStatus />}>
+          <Setup />
+        </Suspense>
+      );
     // Home is the landing page; sign-in lives at /signin, and home still
     // reports Google sign-in outcomes returned to it.
     if (

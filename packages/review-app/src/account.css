@@ -92,6 +92,12 @@
   width: 100%;
   justify-content: flex-start;
 }
+/* Names the Admin group, aligned with its links' text. */
+.settings-nav-label {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-1);
+  padding-inline: var(--space-2);
+}
 .settings-summary {
   display: flex;
   flex-wrap: wrap;
@@ -148,6 +154,9 @@
   }
   .settings-nav a {
     width: auto;
+  }
+  .settings-nav-label {
+    margin-top: var(--space-3);
   }
 }
 @media (max-width: 640px), (pointer: coarse) {

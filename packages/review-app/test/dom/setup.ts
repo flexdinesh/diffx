@@ -1,8 +1,20 @@
-import { JSDOM } from "jsdom";
+import { JSDOM, VirtualConsole } from "jsdom";
 
+let navigations = 0;
+const virtualConsole = new VirtualConsole().forwardTo(console, {
+  jsdomErrors: "none",
+});
+// jsdom cannot load another document; record the attempt so tests can assert
+// that the page left for it, such as for Google sign-in.
+virtualConsole.on("jsdomError", (error) => {
+  if (error.message.includes("navigation to another Document"))
+    navigations += 1;
+  else console.error(error);
+});
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "http://localhost/",
   pretendToBeVisual: true,
+  virtualConsole,
 });
 for (const name of [
   "window",
@@ -85,6 +97,13 @@ export function requests(
   handler: (request: Request) => Response | Promise<Response>,
 ) {
   respond = async (request) => handler(request);
+}
+
+/** How often the document tried to leave for another one since the last call. */
+export function takeNavigations() {
+  const taken = navigations;
+  navigations = 0;
+  return taken;
 }
 
 export function json(value: unknown, status = 200) {

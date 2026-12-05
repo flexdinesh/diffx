@@ -39,6 +39,8 @@ const anonymous = new Set([
   "/api/v2/invites/password",
   "/api/v2/password-reset/lookup",
   "/api/v2/password-reset",
+  "/api/v2/setup",
+  "/api/v2/setup/google",
 ]);
 /** Public pull request previews: no credentials, for anyone. */
 const publicPrefix = "/api/v2/public/";

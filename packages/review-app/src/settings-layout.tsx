@@ -1,5 +1,6 @@
 import { EllipsisIcon } from "lucide-react";
 import {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -15,17 +16,24 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@diffx/ui/components/ui/dropdown-menu";
 import { navigate } from "./identity-context.tsx";
 
-/** Account settings sections in nav order; each is its own page. */
+/**
+ * Settings sections in nav order; each is its own page. The account's own
+ * sections come first, then the Admin group only admins have.
+ */
 const sections = [
-  { id: "tokens", title: "API tokens" },
-  { id: "agents", title: "Connected agents" },
-  { id: "github", title: "GitHub" },
-  { id: "notifications", title: "Notifications" },
-  { id: "password", title: "Password" },
+  { id: "tokens", title: "API tokens", group: "account" },
+  { id: "agents", title: "Connected agents", group: "account" },
+  { id: "github", title: "GitHub", group: "account" },
+  { id: "notifications", title: "Notifications", group: "account" },
+  { id: "password", title: "Password", group: "account" },
+  { id: "members", title: "Members", group: "admin" },
+  { id: "invites", title: "Invites", group: "admin" },
+  { id: "access", title: "Access", group: "admin" },
 ] as const;
 
 export type SettingsSectionId = (typeof sections)[number]["id"];
@@ -53,9 +61,10 @@ const SettingsContext = createContext<{
  * Settings pages: the account summary, a section nav marking the current
  * page, then that page's section. Every section stays mounted so sections can
  * share state, but only the current one shows. Sections report whether they
- * exist, since GitHub and Notifications stay absent on servers without them;
- * the nav lists those present, and `/settings`, unknown pages and absent
- * sections open the first section.
+ * exist, since GitHub and Notifications stay absent on servers without them
+ * and the Admin group for members who are not admins; the nav lists those
+ * present, and `/settings`, unknown pages and absent sections open the first
+ * section.
  */
 export function SettingsLayout({
   section,
@@ -83,6 +92,8 @@ export function SettingsLayout({
     () => sections.filter((item) => known.get(item.id) === "present"),
     [known],
   );
+  const account = present.filter((item) => item.group === "account");
+  const admin = present.filter((item) => item.group === "admin");
   const missing = section === null || known.get(section) === "absent";
   useEffect(() => {
     if (!missing) return;
@@ -104,30 +115,60 @@ export function SettingsLayout({
         <div className="settings-page">
           <div className="settings-header">{header}</div>
           <nav className="settings-nav" aria-label="Settings sections">
-            <ul>
-              {present.map((item) => (
-                <li key={item.id}>
-                  <LinkButton
-                    variant="rail"
-                    size="sm"
-                    touch
-                    href={settingsPath(item.id)}
-                    aria-current={section === item.id ? "page" : undefined}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (section !== item.id) navigate(settingsPath(item.id));
-                    }}
-                  >
-                    {item.title}
-                  </LinkButton>
-                </li>
-              ))}
-            </ul>
+            <SectionLinks items={account} current={section} />
+            {admin.length > 0 && (
+              <>
+                <p
+                  id="settings-nav-admin"
+                  className="settings-nav-label text-sm font-medium text-muted"
+                >
+                  Admin
+                </p>
+                <SectionLinks
+                  items={admin}
+                  current={section}
+                  labelledBy="settings-nav-admin"
+                />
+              </>
+            )}
           </nav>
           <div className="settings-content">{children}</div>
         </div>
       </main>
     </SettingsContext.Provider>
+  );
+}
+
+/** One nav group's section links, marking the current page. */
+function SectionLinks({
+  items,
+  current,
+  labelledBy,
+}: {
+  items: readonly (typeof sections)[number][];
+  current: SettingsSectionId | null;
+  labelledBy?: string;
+}) {
+  return (
+    <ul aria-labelledby={labelledBy}>
+      {items.map((item) => (
+        <li key={item.id}>
+          <LinkButton
+            variant="rail"
+            size="sm"
+            touch
+            href={settingsPath(item.id)}
+            aria-current={current === item.id ? "page" : undefined}
+            onClick={(event) => {
+              event.preventDefault();
+              if (current !== item.id) navigate(settingsPath(item.id));
+            }}
+          >
+            {item.title}
+          </LinkButton>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -174,8 +215,8 @@ export function SettingsSectionAbsent({ id }: { id: SettingsSectionId }) {
 }
 
 /**
- * A row's quiet actions behind one ghost menu, as in the console. Actions that
- * remove something confirm in a dialog after the menu closes.
+ * A row's quiet actions behind one ghost menu. Actions that remove something
+ * confirm in a dialog after the menu closes; `separated` sets one apart.
  */
 export function RowActions({
   label,
@@ -185,7 +226,7 @@ export function RowActions({
   /** Names the trigger, such as “Actions for Laptop”. */
   label: string;
   disabled?: boolean;
-  actions: { label: string; onSelect: () => void }[];
+  actions: { label: string; onSelect: () => void; separated?: boolean }[];
 }) {
   return (
     <DropdownMenu>
@@ -204,9 +245,12 @@ export function RowActions({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {actions.map((action) => (
-          <DropdownMenuItem key={action.label} onClick={action.onSelect}>
-            {action.label}
-          </DropdownMenuItem>
+          <Fragment key={action.label}>
+            {action.separated && <DropdownMenuSeparator />}
+            <DropdownMenuItem onClick={action.onSelect}>
+              {action.label}
+            </DropdownMenuItem>
+          </Fragment>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
