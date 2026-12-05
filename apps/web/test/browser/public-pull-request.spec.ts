@@ -74,7 +74,12 @@ async function publicServer(
         signupEnabled: false,
         passwordSignupEnabled: false,
         user: signedIn
-          ? { id: "account-a", email: "alice@example.com", method: "password" }
+          ? {
+              id: "account-a",
+              email: "alice@example.com",
+              method: "password",
+              admin: false,
+            }
           : null,
         csrfToken: signedIn ? "session-csrf" : null,
       },

@@ -149,6 +149,7 @@ function server({
           id: "account-a",
           email: "alice@example.com",
           method: "google",
+          admin: false,
         },
         csrfToken: "session-csrf",
       });

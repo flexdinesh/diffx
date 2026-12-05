@@ -230,8 +230,9 @@ func (service *Service) startGoogle(ctx context.Context, flow GoogleFlow) (strin
 // linked Google subject signs in to an audience that admits it, keeping its
 // account when the email changes. For the web app, an invite flow creates the
 // account when Google verified the invited email, and open signup creates one
-// for any verified email. The console creates only the first admin, from a
-// setup flow.
+// for any verified email. The console creates no members. A setup flow,
+// started from the setup secret, creates or promotes the first admin for
+// either audience.
 func (service *Service) CompleteGoogle(ctx context.Context, audience Audience, state, binding, code string) (Session, error) {
 	if service.google == nil {
 		return Session{}, ErrGoogleDisabled
@@ -255,9 +256,6 @@ func (service *Service) CompleteGoogle(ctx context.Context, audience Audience, s
 	}
 	account, disabled, err := service.store.GoogleAccount(ctx, identity, service.now())
 	if flow.SetupHash != "" {
-		if audience != AudienceConsole {
-			return Session{}, ErrAuthentication
-		}
 		return service.completeGoogleSetup(ctx, flow.SetupHash, identity, account, disabled, err)
 	}
 	if err == nil {

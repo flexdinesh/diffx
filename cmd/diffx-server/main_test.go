@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/url"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/flexdinesh/diffx/internal/pgstore"
 	"github.com/flexdinesh/diffx/internal/remoteserver"
+	"github.com/flexdinesh/diffx/internal/testsupport"
 	"github.com/flexdinesh/diffx/internal/testsupport/pgtest"
 )
 
@@ -284,5 +287,54 @@ func TestRemoteGitHubSettingsCarryPublicInstallation(t *testing.T) {
 	settings, _, err = parseSettings(nil, io.Discard)
 	if err != nil || settings.GitHub == nil || settings.GitHub.PublicInstallationID != 77 {
 		t.Fatalf("GitHub with public installation: %+v %v", settings.GitHub, err)
+	}
+}
+
+func TestResetPasswordPrintsAnAppLinkForEveryPasswordAccount(t *testing.T) {
+	database := pgtest.URL(t)
+	store, err := pgstore.Open(context.Background(), database, pgstore.DefaultRetention)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	testsupport.RemoteAdmin(t, store, "root@example.com", "server-password-000001")
+	testsupport.RemotePasswordAccount(t, store, "member@example.com", "server-password-000001")
+	testsupport.RemoteAccount(t, store, "google")
+	t.Setenv("DIFFX_SERVER_CONFIG", "")
+	t.Setenv("DIFFX_SERVER_DATABASE_URL", database)
+	t.Setenv("DIFFX_SERVER_PUBLIC_URL", "https://diffx.example.com/")
+	reset := func(email string) (string, error) {
+		var stdout bytes.Buffer
+		err := manageUser(t.Context(), []string{"reset-password", "--email", email}, &stdout, io.Discard)
+		lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+		return lines[len(lines)-1], err
+	}
+	// Admins and members alike reset in the app.
+	for _, email := range []string{"root@example.com", "member@example.com"} {
+		link, err := reset(email)
+		if err != nil || !strings.HasPrefix(link, "https://diffx.example.com/reset-password#t=") {
+			t.Fatalf("%s: %q %v", email, link, err)
+		}
+	}
+	if _, err := reset("google@example.com"); err == nil || !strings.Contains(err.Error(), "no password account with email google@example.com") {
+		t.Fatalf("Google account: %v", err)
+	}
+	if _, err := reset("nobody@example.com"); err == nil {
+		t.Fatal("unknown account succeeded")
+	}
+	for _, arguments := range [][]string{nil, {"reset-password"}, {"rename"}, {"reset-password", "--email", "root@example.com", "extra"}} {
+		if err := manageUser(t.Context(), arguments, io.Discard, io.Discard); err == nil {
+			t.Fatalf("%v succeeded", arguments)
+		}
+	}
+	// Without a public URL the link opens the listener.
+	t.Setenv("DIFFX_SERVER_PUBLIC_URL", "")
+	t.Setenv("DIFFX_SERVER_PORT", "4123")
+	if link, err := reset("member@example.com"); err != nil || !strings.HasPrefix(link, "http://127.0.0.1:4123/reset-password#t=") {
+		t.Fatalf("listener link: %q %v", link, err)
+	}
+	t.Setenv("DIFFX_SERVER_DATABASE_URL", "")
+	if _, err := reset("member@example.com"); err == nil || !strings.Contains(err.Error(), "DIFFX_SERVER_DATABASE_URL") {
+		t.Fatalf("missing database: %v", err)
 	}
 }

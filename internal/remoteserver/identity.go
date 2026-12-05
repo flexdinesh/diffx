@@ -57,6 +57,7 @@ type accountJSON struct {
 	ID     string                 `json:"id"`
 	Email  string                 `json:"email"`
 	Method identityservice.Method `json:"method"`
+	Admin  bool                   `json:"admin"`
 }
 type bootstrapJSON struct {
 	Mode                  string       `json:"mode"`
@@ -74,7 +75,7 @@ func (remote *transport) bootstrap(w http.ResponseWriter, r *http.Request, p pri
 	result := bootstrapJSON{Mode: "remote", GoogleEnabled: remote.identity.GoogleEnabled(), SignupEnabled: settings.Signup, PasswordSignupEnabled: settings.PasswordSignup,
 		PublicPullRequests: remote.publicPullRequests(p), GitHubEnabled: remote.github != nil}
 	if p.session != nil {
-		result.User = &accountJSON{ID: p.account.ID, Email: p.account.Email, Method: p.account.Method}
+		result.User = &accountJSON{ID: p.account.ID, Email: p.account.Email, Method: p.account.Method, Admin: remote.identity.Administers(p.account)}
 		result.CSRFToken = &p.session.CSRFToken
 	}
 	authhttp.WriteJSON(w, 200, result)
@@ -109,21 +110,27 @@ func (remote *transport) authenticate(r *http.Request) (principal, error) {
 	session, err := remote.identity.AuthenticateSession(r.Context(), identityservice.AudienceMembers, cookie.Value)
 	return principal{account: session.Account, session: &session, secret: cookie.Value}, err
 }
+
+// contentSecurityPolicy confines the app to its own origin. WebAssembly
+// compilation serves syntax highlighting, inline styles serve positioned
+// diff rendering, and data and blob URLs serve generated images, fonts and
+// workers.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
 func (remote *transport) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	// No page or response of this origin may be framed or run code from
+	// elsewhere, including the OAuth consent page.
+	w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
+	w.Header().Set("X-Frame-Options", "DENY")
 	if remote.githubPublic(w, r) {
 		return
 	}
 	if r.URL.Path == googleCallback {
 		remote.googleCallbackRoute(w, r)
 		return
-	}
-	if strings.HasPrefix(r.URL.Path, "/oauth/") {
-		// The consent page must not be framed by another site.
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	}
 	if remote.oauthRoute(w, r) {
 		return
@@ -140,6 +147,10 @@ func (remote *transport) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	publicRoute := strings.HasPrefix(r.URL.Path, "/api/v2/public/")
 	public := r.URL.Path == "/api/v2/bootstrap" || page || publicRoute
 	p, err := remote.authenticate(r)
+	if adminRoute(r.URL.Path) {
+		remote.admin(w, r, p, err)
+		return
+	}
 	if errors.Is(err, identityservice.ErrAuthentication) && r.Header.Get("Authorization") == "" && (public || authForm) {
 		remote.cookie(w, "", time.Time{})
 		p = principal{}
@@ -249,10 +260,12 @@ func (remote *transport) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // authForms are the credential forms: password sign-in and sign-up, Google
-// sign-in starts, invite lookups and acceptance, and password reset links. All
-// are bounded like sign-in because each verifies a secret or starts a sign-in.
+// sign-in starts, first-admin setup, invite lookups and acceptance, and
+// password reset links. All are bounded like sign-in because each verifies a
+// secret or starts a sign-in.
 var authForms = map[string]bool{
 	"/api/v2/auth/login": true, "/api/v2/auth/signup": true, "/api/v2/auth/google": true,
+	"/api/v2/setup": true, "/api/v2/setup/google": true,
 	"/api/v2/invites/lookup": true, "/api/v2/invites/google": true, "/api/v2/invites/password": true,
 	"/api/v2/password-reset/lookup": true, "/api/v2/password-reset": true,
 }
@@ -369,7 +382,7 @@ func (remote *transport) auth(w http.ResponseWriter, r *http.Request) {
 	}
 	defer release()
 	switch r.URL.Path {
-	case "/api/v2/auth/google", "/api/v2/invites/google":
+	case "/api/v2/auth/google", "/api/v2/invites/google", "/api/v2/setup/google":
 		remote.googleStart(w, r)
 		return
 	case "/api/v2/invites/lookup":
@@ -392,6 +405,12 @@ func (remote *transport) auth(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/api/v2/auth/signup":
 		session, err = remote.identity.SignUp(r.Context(), input.Email, input.Password)
+	case "/api/v2/setup":
+		session, err = remote.identity.CompleteSetup(r.Context(), input.Token, input.Email, input.Password)
+		if errors.Is(err, identityservice.ErrNotFound) {
+			authhttp.Problem(w, 404, setupInvalid)
+			return
+		}
 	case "/api/v2/invites/password":
 		session, err = remote.identity.AcceptPasswordInvite(r.Context(), input.Token, input.Email, input.Password)
 		if errors.Is(err, identityservice.ErrNotFound) {

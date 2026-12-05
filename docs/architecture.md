@@ -331,7 +331,10 @@ row, its notification and the in-transaction check (`FOR SHARE`) that account
 creation through open signup, password signup and password invite acceptance
 repeats; `remoteserver` loads a snapshot before serving and composes its
 reload task, keeping the last snapshot when a reload fails; the console reads
-and writes the row directly, uncached. `diffx-server` serves no admin routes.
+and writes the row directly, uncached. `diffx-server` serves the same
+administration API to admins' browser sessions: `identityservice.Administers`
+owns who administers, and the transport answers every other caller like an
+unknown route.
 
 The frontend identity owner loads the explicit server mode before mounting review
 state. Distributed login and settings work without any observations. Account

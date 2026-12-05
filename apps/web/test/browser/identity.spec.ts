@@ -25,7 +25,7 @@ function bootstrap(
     googleEnabled,
     signupEnabled,
     passwordSignupEnabled,
-    user: signedIn ? { id: "account-a", email, method } : null,
+    user: signedIn ? { id: "account-a", email, method, admin: false } : null,
     csrfToken: signedIn ? "session-csrf" : null,
   };
 }

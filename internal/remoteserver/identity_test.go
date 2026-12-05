@@ -227,15 +227,34 @@ func TestPasswordLoginAdmitsPasswordAccounts(t *testing.T) {
 			t.Fatalf("login %s: %d %s", body, w.Code, w.Body.String())
 		}
 	}
-	// Admins use the web app like every other account.
+	// Anonymous bootstrap never mentions administration.
+	if w := identityRequest(handler, "GET", "/api/v2/bootstrap", "", nil, "", ""); strings.Contains(w.Body.String(), "admin") {
+		t.Fatalf("anonymous bootstrap: %s", w.Body.String())
+	}
+	// Admins use the web app like every other account, and administer it.
 	cookie, _ := loginIdentity(t, handler, "alice")
 	w := identityRequest(handler, "GET", "/api/v2/bootstrap", "", cookie, "", "")
-	if strings.Contains(w.Body.String(), "admin") || !strings.Contains(w.Body.String(), `"googleEnabled":false,"signupEnabled":true,"passwordSignupEnabled":true`) || !strings.Contains(w.Body.String(), `"email":"alice@example.com","method":"password"`) || !strings.Contains(w.Body.String(), `"githubEnabled":false`) {
+	if !strings.Contains(w.Body.String(), `"googleEnabled":false,"signupEnabled":true,"passwordSignupEnabled":true`) || !strings.Contains(w.Body.String(), `"email":"alice@example.com","method":"password","admin":true`) || !strings.Contains(w.Body.String(), `"githubEnabled":false`) {
 		t.Fatalf("bootstrap: %s", w.Body.String())
 	}
-	for _, path := range []string{"/api/v2/setup", "/api/v2/manage/users", "/api/v2/manage/invites"} {
+	member, _ := memberSession(t, store, "member-session")
+	if w := identityRequest(handler, "GET", "/api/v2/bootstrap", "", member, "", ""); !strings.Contains(w.Body.String(), `"method":"google","admin":false`) {
+		t.Fatalf("member bootstrap: %s", w.Body.String())
+	}
+	// Retired routes stay absent; administration exists only for admins.
+	for _, path := range []string{"/api/v2/manage/users", "/api/v2/manage/invites"} {
 		if w := identityRequest(handler, "GET", path, "", cookie, "", ""); w.Code != 404 {
-			t.Fatalf("admin route %s on the web app: %d", path, w.Code)
+			t.Fatalf("retired route %s: %d", path, w.Code)
+		}
+	}
+	for _, path := range []string{"/api/v2/admin/accounts", "/api/v2/admin/invites", "/api/v2/admin/settings"} {
+		for name, caller := range map[string]*http.Cookie{"anonymous": nil, "member": member} {
+			if w := identityRequest(handler, "GET", path, "", caller, "", ""); w.Code != 404 {
+				t.Fatalf("%s %s: %d", name, path, w.Code)
+			}
+		}
+		if w := identityRequest(handler, "GET", path, "", cookie, "", ""); w.Code != 200 {
+			t.Fatalf("admin %s: %d", path, w.Code)
 		}
 	}
 }

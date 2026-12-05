@@ -117,6 +117,7 @@ export function readBootstrap(value: unknown): ApiBootstrap {
     typeof value.user.email === "string" &&
     value.user.email.length > 0 &&
     (value.user.method === "google" || value.user.method === "password") &&
+    typeof value.user.admin === "boolean" &&
     typeof value.csrfToken === "string" &&
     value.csrfToken.length > 0
   )
@@ -127,6 +128,7 @@ export function readBootstrap(value: unknown): ApiBootstrap {
         id: value.user.id,
         email: value.user.email,
         method: value.user.method,
+        admin: value.user.admin,
       },
       csrfToken: value.csrfToken,
     };

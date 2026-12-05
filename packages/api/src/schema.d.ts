@@ -294,6 +294,207 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v2/setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404. */
+    post: operations["completeSetup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/setup/google": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes. */
+    post: operations["startGoogleSetup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/accounts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Admins' distributed browser sessions only; every other caller, signed in or not, gets 404. Every account, including admins and disabled ones. */
+    get: operations["listAdminAccounts"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/accounts/{accountId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** @description Admins only (otherwise 404). Delete another account and everything it owns. 403 for the current admin; 409 when it would leave no enabled admin. */
+    delete: operations["deleteAdminAccount"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/accounts/{accountId}/disable": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Admins only (otherwise 404). Block another account's sign-in and revoke its browser sessions and API tokens; every server replica stops its active services. 403 for the current admin; 409 when it would leave no enabled admin. */
+    post: operations["disableAdminAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/accounts/{accountId}/enable": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Admins only (otherwise 404). Allow another account to sign in again. Revoked sessions and tokens stay revoked. 403 for the current admin. */
+    post: operations["enableAdminAccount"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/accounts/{accountId}/admin": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** @description Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin. */
+    put: operations["setAdminAccountRole"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/accounts/{accountId}/password-reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Admins only (otherwise 404). Issue a one-time reset link for a password account, replacing its pending one. The link opens the app, is returned only here and expires after 24 hours. Google accounts are 404. */
+    post: operations["createAdminPasswordReset"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/invites": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Admins only (otherwise 404). Every invite, newest first. Never exposes invite secrets. */
+    get: operations["listAdminInvites"];
+    put?: never;
+    /** @description Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email. */
+    post: operations["createAdminInvite"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/invites/{inviteId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        inviteId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** @description Admins only (otherwise 404). Revoke a pending invite. Used or revoked invites are 404. */
+    delete: operations["revokeAdminInvite"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v2/admin/settings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Admins only (otherwise 404). The admission settings, read from the database. */
+    get: operations["getAppSettings"];
+    /** @description Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately. */
+    put: operations["putAppSettings"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v2/oauth/requests/{requestId}": {
     parameters: {
       query?: never;
@@ -1352,6 +1553,50 @@ export interface components {
        * @enum {string}
        */
       method: "google" | "password";
+      /** @description Whether the account administers this server from the app's Admin settings. */
+      admin: boolean;
+    };
+    AdminAccount: {
+      id: string;
+      /** @description The email that identifies the account, submitted at password signup or last reported by Google. A submitted email is not verified. */
+      email: string;
+      /**
+       * @description How the account signs in, fixed when it was created.
+       * @enum {string}
+       */
+      method: "google" | "password";
+      admin: boolean;
+      disabled: boolean;
+      /** Format: int64 */
+      createdAt: number;
+    };
+    AdminInvite: {
+      id: string;
+      email: string;
+      /** @enum {string} */
+      status: "pending" | "used" | "expired" | "revoked";
+      /** Format: int64 */
+      createdAt: number;
+      /** Format: int64 */
+      expiresAt: number;
+      /** @description Email of the account the invite created; null until used or after that account is deleted. */
+      usedBy: string | null;
+    };
+    AppSettings: {
+      /** @description Whether people can create accounts without an invite. Invites work either way. */
+      signup: boolean;
+      /** @description Whether new accounts can choose a password, by signup or invite. Existing password accounts always sign in. */
+      passwordSignup: boolean;
+      /** @description Whether anyone, without signing in, can open read-only previews of public GitHub pull requests. Takes effect only on servers with the GitHub integration and DIFFX_SERVER_GITHUB_PUBLIC_INSTALLATION_ID. */
+      publicPullRequests: boolean;
+      /** @description Days a public pull request preview is kept after its last fetch. Applies to previews fetched after the change. */
+      publicRetentionDays: number;
+      /** @description Days pull request history is kept after a pull request's last event. Readers page back through History as far as it keeps. */
+      historyRetentionDays: number;
+    };
+    SetupToken: {
+      /** @description The secret from the setup link's `#t=` fragment. */
+      token: string;
     };
     Bootstrap:
       | {
@@ -2259,6 +2504,7 @@ export interface components {
     OAuthRequestId: string;
     /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
     CsrfToken: string;
+    AccountId: string;
     UserId: string;
     ContextId: string;
     /** @description GitHub repository owner. */
@@ -2798,6 +3044,372 @@ export interface operations {
       };
       400: components["responses"]["Problem"];
       401: components["responses"]["Problem"];
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  completeSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          token: string;
+          /** Format: email */
+          email: string;
+          password: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The signed-in admin's browser identity. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Bootstrap"];
+        };
+      };
+      400: components["responses"]["Problem"];
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      409: components["responses"]["Problem"];
+      429: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  startGoogleSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SetupToken"];
+      };
+    };
+    responses: {
+      200: components["responses"]["GoogleAuthorization"];
+      400: components["responses"]["Problem"];
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      429: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listAdminAccounts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Accounts. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            accounts: components["schemas"]["AdminAccount"][];
+          };
+        };
+      };
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  deleteAdminAccount: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      409: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  disableAdminAccount: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Disabled. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      409: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  enableAdminAccount: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Enabled. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  setAdminAccountRole: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          admin: boolean;
+        };
+      };
+    };
+    responses: {
+      /** @description Role changed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["Problem"];
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      409: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  createAdminPasswordReset: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path: {
+        accountId: components["parameters"]["AccountId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The reset link. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            url: string;
+            /** Format: int64 */
+            expiresAt: number;
+          };
+        };
+      };
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  listAdminInvites: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Invites. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            invites: components["schemas"]["AdminInvite"][];
+          };
+        };
+      };
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  createAdminInvite: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": {
+          email: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Created invite and its one-time link. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            invite: components["schemas"]["AdminInvite"];
+            url: string;
+          };
+        };
+      };
+      400: components["responses"]["Problem"];
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      409: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  revokeAdminInvite: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path: {
+        inviteId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Revoked. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components["responses"]["Problem"];
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  getAppSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current settings. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppSettings"];
+        };
+      };
+      404: components["responses"]["Problem"];
+      default: components["responses"]["Problem"];
+    };
+  };
+  putAppSettings: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials. */
+        "X-CSRF-Token"?: components["parameters"]["CsrfToken"];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AppSettings"];
+      };
+    };
+    responses: {
+      /** @description Saved settings. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppSettings"];
+        };
+      };
+      400: components["responses"]["Problem"];
       403: components["responses"]["Problem"];
       404: components["responses"]["Problem"];
       default: components["responses"]["Problem"];

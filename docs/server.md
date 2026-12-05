@@ -196,6 +196,7 @@ environment; servers may keep running:
 
 ```sh
 diffx-console user reset-password --email alice@example.com
+diffx-server user reset-password --email alice@example.com  # server configuration; links open the app
 ```
 
 Admins' links open the console, other accounts' open the app. Completing a
