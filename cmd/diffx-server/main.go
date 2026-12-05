@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -9,9 +10,12 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/flexdinesh/diffx/internal/config"
+	"github.com/flexdinesh/diffx/internal/identityservice"
+	"github.com/flexdinesh/diffx/internal/pgstore"
 	"github.com/flexdinesh/diffx/internal/remoteserver"
 	"github.com/flexdinesh/diffx/internal/version"
 )
@@ -97,7 +101,66 @@ func parseSettings(arguments []string, stderr io.Writer) (remoteserver.Settings,
 	}
 	return settings, false, nil
 }
+
+// manageUser issues a password reset link for an account from the server's
+// configuration, so a locked-out admin or member recovers offline.
+func manageUser(ctx context.Context, arguments []string, stdout, stderr io.Writer) error {
+	if len(arguments) == 0 || arguments[0] != "reset-password" {
+		return errors.New("usage: diffx-server user reset-password --email EMAIL [--config-file PATH]")
+	}
+	flags := flag.NewFlagSet("diffx-server user reset-password", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	email := flags.String("email", "", "password account email")
+	path := flags.String("config-file", "", "optional read-only server JSON config path; defaults to DIFFX_SERVER_CONFIG")
+	if err := flags.Parse(arguments[1:]); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 || *email == "" {
+		return errors.New("provide --email")
+	}
+	values, err := config.LoadServerFile(*path)
+	if err != nil {
+		return err
+	}
+	if err := values.ValidateDatabase(); err != nil {
+		return err
+	}
+	// Links open the app at its public URL, or at the listener without one.
+	origin := strings.TrimSuffix(values.PublicURL, "/")
+	if origin == "" {
+		listen, err := values.ListenAddress()
+		if err != nil {
+			return err
+		}
+		origin = "http://" + listen
+	}
+	store, err := pgstore.Open(ctx, values.DatabaseURL, pgstore.DefaultRetention)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	link, err := remoteserver.ResetPassword(ctx, store, origin, *email)
+	if errors.Is(err, identityservice.ErrNotFound) {
+		return fmt.Errorf("no password account with email %s", *email)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "Reset link for %s, valid for %s and usable once:\n%s\n", *email, identityservice.PasswordResetLifetime, link)
+	return err
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "user" {
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		err := manageUser(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		stop()
+		if err != nil && !errors.Is(err, flag.ErrHelp) {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	settings, showVersion, err := parseSettings(os.Args[1:], os.Stderr)
 	if err != nil {
 		if err == flag.ErrHelp {

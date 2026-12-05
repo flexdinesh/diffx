@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createECDH, randomBytes } from "node:crypto";
+import { createECDH, createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { createApiClient } from "../../packages/api/src/client.ts";
 import { serverDatabase } from "./postgres.ts";
 import { conforms, freePort, waitForServer } from "./support.ts";
@@ -461,7 +462,7 @@ test("Go distribution implements the API contract", async (t) => {
     publicPullRequests: false,
     githubEnabled: false,
   });
-  // Defaults open password signup; admin setup belongs to the console.
+  // Defaults open password signup; admins come from first-admin setup.
   const handleSignup = await remote.POST("/api/v2/auth/signup", {
     body: { email: "contract-user", password: "contract-password-000001" },
   });
@@ -491,12 +492,140 @@ test("Go distribution implements the API contract", async (t) => {
   assert.equal(takenSignup.response.status, 409);
   const signupCookie = signup.response.headers.get("set-cookie")?.split(";")[0];
   assert.ok(signupCookie);
-  for (const path of ["/api/v2/setup", "/api/v2/manage/users"]) {
-    const retired: Response = await fetch(`${remoteUrl}${path}`, {
-      headers: { Cookie: signupCookie },
-    });
-    assert.equal(retired.status, 404);
+  const retired: Response = await fetch(`${remoteUrl}/api/v2/manage/users`, {
+    headers: { Cookie: signupCookie },
+  });
+  assert.equal(retired.status, 404);
+  // Administration answers members and anonymous callers like unknown routes.
+  for (const headers of [{ Cookie: signupCookie }, {}]) {
+    const hidden = await remote.GET("/api/v2/admin/accounts", { headers });
+    assert.equal(hidden.response.status, 404);
+    conforms("Problem", hidden.error);
   }
+  const googleSetupWithoutConfig = await remote.POST("/api/v2/setup/google", {
+    body: { token: "x".repeat(43) },
+  });
+  assert.equal(googleSetupWithoutConfig.response.status, 404);
+  // The setup secret is what diffx-server's startup would log; store one.
+  const setupSecret = randomBytes(32).toString("base64url");
+  const database = new pg.Client({ connectionString: databaseUrl });
+  await database.connect();
+  try {
+    await database.query(
+      "INSERT INTO admin_setup(token_hash, expires_at) VALUES ($1, now() + interval '1 hour')",
+      [createHash("sha256").update(setupSecret).digest("hex")],
+    );
+  } finally {
+    await database.end();
+  }
+  const setup = await remote.POST("/api/v2/setup", {
+    body: {
+      token: setupSecret,
+      email: "contract-admin@example.com",
+      password: "contract-password-000003",
+    },
+  });
+  assert.equal(setup.response.status, 200);
+  conforms("Bootstrap", setup.data);
+  assert.ok(setup.data?.mode === "remote" && setup.data.user?.admin);
+  const adminCSRF = setup.data.csrfToken;
+  assert.ok(adminCSRF);
+  const adminCookie = setup.response.headers.get("set-cookie")?.split(";")[0];
+  assert.ok(adminCookie);
+  const adminHeaders = { Cookie: adminCookie, "X-CSRF-Token": adminCSRF };
+  const reusedSetup = await remote.POST("/api/v2/setup", {
+    body: {
+      token: setupSecret,
+      email: "second-admin@example.com",
+      password: "contract-password-000003",
+    },
+  });
+  assert.equal(reusedSetup.response.status, 404);
+  conforms("Problem", reusedSetup.error);
+  const adminAccounts = await remote.GET("/api/v2/admin/accounts", {
+    headers: { Cookie: adminCookie },
+  });
+  assert.equal(adminAccounts.response.status, 200);
+  assert.equal(adminAccounts.data?.accounts.length, 2);
+  for (const account of adminAccounts.data.accounts)
+    conforms("AdminAccount", account);
+  const adminSelf = adminAccounts.data.accounts.find(
+    (account) => account.admin,
+  );
+  const adminMember = adminAccounts.data.accounts.find(
+    (account) => !account.admin,
+  );
+  assert.ok(adminSelf && adminMember);
+  const selfDisable = await remote.POST(
+    "/api/v2/admin/accounts/{accountId}/disable",
+    {
+      params: { path: { accountId: adminSelf.id } },
+      headers: adminHeaders,
+    },
+  );
+  assert.equal(selfDisable.response.status, 403);
+  conforms("Problem", selfDisable.error);
+  const memberReset = await remote.POST(
+    "/api/v2/admin/accounts/{accountId}/password-reset",
+    {
+      params: { path: { accountId: adminMember.id } },
+      headers: adminHeaders,
+    },
+  );
+  assert.equal(memberReset.response.status, 201);
+  assert.ok(
+    memberReset.data?.url.startsWith(
+      `http://localhost:${remotePort}/reset-password#t=`,
+    ),
+  );
+  const invite = await remote.POST("/api/v2/admin/invites", {
+    headers: adminHeaders,
+    body: { email: "contract-invitee@example.com" },
+  });
+  assert.equal(invite.response.status, 201);
+  conforms("AdminInvite", invite.data?.invite);
+  assert.ok(
+    invite.data?.url.startsWith(`http://localhost:${remotePort}/invite#t=`),
+  );
+  const takenInvite = await remote.POST("/api/v2/admin/invites", {
+    headers: adminHeaders,
+    body: { email: "contract-user@example.com" },
+  });
+  assert.equal(takenInvite.response.status, 409);
+  const invites = await remote.GET("/api/v2/admin/invites", {
+    headers: { Cookie: adminCookie },
+  });
+  assert.equal(invites.response.status, 200);
+  assert.equal(invites.data?.invites.length, 1);
+  for (const value of invites.data.invites) conforms("AdminInvite", value);
+  const revokedInvite = await remote.DELETE(
+    "/api/v2/admin/invites/{inviteId}",
+    {
+      params: { path: { inviteId: invites.data.invites[0]?.id ?? "" } },
+      headers: adminHeaders,
+    },
+  );
+  assert.equal(revokedInvite.response.status, 204);
+  const appSettings = await remote.GET("/api/v2/admin/settings", {
+    headers: { Cookie: adminCookie },
+  });
+  assert.equal(appSettings.response.status, 200);
+  conforms("AppSettings", appSettings.data);
+  assert.ok(appSettings.data);
+  const missingAdminCSRF = await remote.PUT("/api/v2/admin/settings", {
+    headers: { Cookie: adminCookie },
+    body: appSettings.data,
+  });
+  assert.equal(missingAdminCSRF.response.status, 403);
+  const savedSettings = await remote.PUT("/api/v2/admin/settings", {
+    headers: adminHeaders,
+    body: { ...appSettings.data, publicRetentionDays: 7 },
+  });
+  assert.equal(savedSettings.response.status, 200);
+  conforms("AppSettings", savedSettings.data);
+  assert.equal(savedSettings.data?.publicRetentionDays, 7);
+  const csp = savedSettings.response.headers.get("content-security-policy");
+  assert.ok(csp?.includes("frame-ancestors 'none'"));
   const login = await remote.POST("/api/v2/auth/login", {
     body: {
       email: "contract-user@example.com",

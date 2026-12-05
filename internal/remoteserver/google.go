@@ -27,19 +27,28 @@ var googleNext = map[string]bool{"/settings/github": true}
 // returnAllowed admits the listed pages and a pending OAuth consent page.
 func returnAllowed(next string) bool { return googleNext[next] || consentReturn(next) }
 
-// googleStart begins Google sign-in, optionally from an invite link. It is an
-// authentication form: the caller already bounded admission.
+// setupReturn is the page Google first-admin setup opens: the settings, where
+// admins administer the server. Only setup starts choose it.
+const setupReturn = "/settings"
+
+// setupInvalid refuses a setup secret that is unknown, expired or used.
+const setupInvalid = "Setup link is invalid, expired or already used"
+
+// googleStart begins Google sign-in, optionally from an invite link or the
+// first-admin setup secret. It is an authentication form: the caller already
+// bounded admission.
 func (remote *transport) googleStart(w http.ResponseWriter, r *http.Request) {
-	var invite, next string
-	if r.URL.Path == "/api/v2/invites/google" {
+	var token, next string
+	switch r.URL.Path {
+	case "/api/v2/invites/google", "/api/v2/setup/google":
 		var input struct {
 			Token string `json:"token"`
 		}
 		if !authhttp.DecodeJSON(w, r, &input) {
 			return
 		}
-		invite = input.Token
-	} else {
+		token = input.Token
+	default:
 		var input struct {
 			Next string `json:"next"`
 		}
@@ -52,7 +61,18 @@ func (remote *transport) googleStart(w http.ResponseWriter, r *http.Request) {
 		}
 		next = input.Next
 	}
-	authorize, binding, err := remote.identity.StartGoogle(r.Context(), invite)
+	var authorize, binding string
+	var err error
+	if r.URL.Path == "/api/v2/setup/google" {
+		next = setupReturn
+		authorize, binding, err = remote.identity.StartGoogleSetup(r.Context(), token)
+		if errors.Is(err, identityservice.ErrNotFound) {
+			authhttp.Problem(w, 404, setupInvalid)
+			return
+		}
+	} else {
+		authorize, binding, err = remote.identity.StartGoogle(r.Context(), token)
+	}
 	if err != nil {
 		googleError(w, r, err)
 		return
@@ -103,9 +123,10 @@ func googleError(w http.ResponseWriter, r *http.Request, err error) {
 	}
 }
 
-// googleCallbackRoute completes Google sign-in. It is a cross-site top-level
-// navigation, so it runs before the same-origin check; the state and the flow
-// cookie authenticate it. Every outcome redirects to the app.
+// googleCallbackRoute completes Google sign-in and Google first-admin setup.
+// It is a cross-site top-level navigation, so it runs before the same-origin
+// check; the state and the flow cookie authenticate it. Every outcome
+// redirects to the app.
 func (remote *transport) googleCallbackRoute(w http.ResponseWriter, r *http.Request) {
 	if !remote.identity.GoogleEnabled() {
 		http.NotFound(w, r)
@@ -117,9 +138,14 @@ func (remote *transport) googleCallbackRoute(w http.ResponseWriter, r *http.Requ
 	}
 	http.SetCookie(w, &http.Cookie{Name: flowCookie, Path: googleCallback, MaxAge: -1, HttpOnly: true, Secure: !remote.settings.InsecureCookies, SameSite: http.SameSiteLaxMode})
 	http.SetCookie(w, &http.Cookie{Name: nextCookie, Path: googleCallback, MaxAge: -1, HttpOnly: true, Secure: !remote.settings.InsecureCookies, SameSite: http.SameSiteLaxMode})
-	target := "/"
-	if cookie, err := r.Cookie(nextCookie); err == nil && returnAllowed(cookie.Value) {
-		target = cookie.Value
+	target, setup := "/", false
+	if cookie, err := r.Cookie(nextCookie); err == nil {
+		switch {
+		case cookie.Value == setupReturn:
+			target, setup = setupReturn, true
+		case returnAllowed(cookie.Value):
+			target = cookie.Value
+		}
 	}
 	query := r.URL.Query()
 	if query.Get("error") != "" || query.Get("code") == "" {
@@ -141,10 +167,11 @@ func (remote *transport) googleCallbackRoute(w http.ResponseWriter, r *http.Requ
 		outcome = "invite-mismatch"
 	case errors.Is(err, identityservice.ErrConflict):
 		outcome = "email-taken"
-	case errors.Is(err, identityservice.ErrNotFound):
+	case errors.Is(err, identityservice.ErrNotFound) && !setup:
 		outcome = "invite-invalid"
 	default:
-		if !errors.Is(err, identityservice.ErrAuthentication) {
+		// A used or expired setup secret fails like a refusal.
+		if !errors.Is(err, identityservice.ErrAuthentication) && !errors.Is(err, identityservice.ErrNotFound) {
 			log.Printf("Google sign-in: %v", err)
 		}
 		outcome = "failed"

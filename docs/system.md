@@ -746,9 +746,14 @@ credential. Each account has one sign-in method, fixed when it is created:
 Google (it has a Google identity) or password. Admin is a role on a regular
 account: admins use the app like any user and also sign in to the console
 (`diffx-console`, a separate binary and origin over the same database), which
-owns first-admin setup and account administration. `diffx-server` serves no
-admin routes or UI. Admins come only from first-admin setup or promotion in the
-console. Setup creates an email-and-password account or, with the console's own Google
+owns first-admin setup and account administration. `diffx-server` also serves
+the same administration API (`/api/v2/admin/*`) and first-admin setup
+(`/api/v2/setup`, `/api/v2/setup/google`), replacing the console; its admin
+routes answer only admins' browser sessions, re-checked as each request
+authenticates, and every other caller (anonymous, members, API tokens, OAuth
+bearers, invalid credentials) gets the app's unknown-route 404. Setup through
+`diffx-server` takes the secret the console logged; its Google setup returns to
+`/settings`. Admins come only from first-admin setup or promotion. Setup creates an email-and-password account or, with the console's own Google
 client, a Google account whose email Google verified; if that Google account
 already has an app account, setup makes it the admin instead. The setup secret is consumed once under the admin lock.
 
@@ -794,8 +799,10 @@ cookie binds the flow to the starting browser and each state is consumed once.
 Without signup or an invite, a Google account cannot create an account. Without
 Google configuration, Google routes are absent.
 
-Password reset links come from the console or `diffx-console user
-reset-password`. A link carries a hashed one-time secret in its fragment,
+Password reset links come from the console, `diffx-server`'s admin API,
+`diffx-console user reset-password` or `diffx-server user reset-password
+--email EMAIL` (reading the server's configuration). Links from `diffx-server`
+open the app's `/reset-password` for every account, admins included. A link carries a hashed one-time secret in its fragment,
 expires after 24 hours and replaces the account's pending link. Completing it
 sets the password and revokes browser sessions, not API tokens, in one
 transaction; the app completes member links.
@@ -819,7 +826,12 @@ With a public URL, the server's OAuth protocol routes (metadata, token,
 revocation and registration) also accept cross-origin requests with CORS,
 because MCP clients call them from anywhere; they never read cookies.
 `/oauth/authorize` is a page navigation, and consent stays a same-origin,
-session and CSRF API.
+session and CSRF API. Every remote `diffx-server` response carries a strict
+`Content-Security-Policy` (scripts, styles, connections, workers and frames
+from its own origin only, WebAssembly compilation for highlighting, no
+framing) and `X-Frame-Options: DENY`; the app's theme bootstrap is the static
+`/theme.js`, never an inline script. Local mode sets no policy on its own
+listener; browser and desktop gateways set theirs.
 Password changes revoke existing sessions. Each process admits at most four
 concurrent sign-in, signup, invite and reset attempts, and login failures do not
 disclose whether an email has an account. Per-client limiting is off by default

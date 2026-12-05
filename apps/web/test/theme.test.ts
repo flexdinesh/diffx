@@ -4,7 +4,10 @@ import test from "node:test";
 import { THEMES } from "@diffx/review-app/theme";
 
 test("boot script lists every palette with its mode", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const html = readFileSync(
+    new URL("../public/theme.js", import.meta.url),
+    "utf8",
+  );
   const listed = (name: string) =>
     [
       ...(

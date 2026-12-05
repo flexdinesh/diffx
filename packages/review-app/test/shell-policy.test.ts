@@ -82,7 +82,12 @@ test("a public preview is one read-only snapshot without review navigation", () 
   });
   const member = publicPreviewPolicy({
     ...remote,
-    user: { id: "account-a", email: "alice@example.com", method: "google" },
+    user: {
+      id: "account-a",
+      email: "alice@example.com",
+      method: "google",
+      admin: false,
+    },
     csrfToken: "csrf",
   });
   assert.equal(member.serverStatus, true);

@@ -243,7 +243,15 @@ func (service *Service) PutSettings(ctx context.Context, actorID string, setting
 // admits reports whether an account may authenticate to an audience: the
 // console admits admins by any method; the web app admits every account.
 func (service *Service) admits(audience Audience, account Account) bool {
-	return audience != AudienceConsole || account.Admin
+	return audience != AudienceConsole || service.Administers(account)
+}
+
+// Administers reports whether an authenticated account may administer the
+// server: manage accounts and invites and change the admission settings. Only
+// admins may. Authentication resolves the role on every request, so a
+// demoted admin loses administration at its next request.
+func (service *Service) Administers(account Account) bool {
+	return account.Admin
 }
 
 func New(store Store, options ...Option) *Service {

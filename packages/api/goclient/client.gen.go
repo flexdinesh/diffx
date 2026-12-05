@@ -39,16 +39,58 @@ func (e AccountTokenPurpose) Valid() bool {
 
 // Defines values for AccountUserMethod.
 const (
-	Google   AccountUserMethod = "google"
-	Password AccountUserMethod = "password"
+	AccountUserMethodGoogle   AccountUserMethod = "google"
+	AccountUserMethodPassword AccountUserMethod = "password"
 )
 
 // Valid indicates whether the value is a known member of the AccountUserMethod enum.
 func (e AccountUserMethod) Valid() bool {
 	switch e {
-	case Google:
+	case AccountUserMethodGoogle:
 		return true
-	case Password:
+	case AccountUserMethodPassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAccountMethod.
+const (
+	AdminAccountMethodGoogle   AdminAccountMethod = "google"
+	AdminAccountMethodPassword AdminAccountMethod = "password"
+)
+
+// Valid indicates whether the value is a known member of the AdminAccountMethod enum.
+func (e AdminAccountMethod) Valid() bool {
+	switch e {
+	case AdminAccountMethodGoogle:
+		return true
+	case AdminAccountMethodPassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminInviteStatus.
+const (
+	AdminInviteStatusExpired AdminInviteStatus = "expired"
+	AdminInviteStatusPending AdminInviteStatus = "pending"
+	AdminInviteStatusRevoked AdminInviteStatus = "revoked"
+	AdminInviteStatusUsed    AdminInviteStatus = "used"
+)
+
+// Valid indicates whether the value is a known member of the AdminInviteStatus enum.
+func (e AdminInviteStatus) Valid() bool {
+	switch e {
+	case AdminInviteStatusExpired:
+		return true
+	case AdminInviteStatusPending:
+		return true
+	case AdminInviteStatusRevoked:
+		return true
+	case AdminInviteStatusUsed:
 		return true
 	default:
 		return false
@@ -480,19 +522,19 @@ func (e DiffViewMode) Valid() bool {
 
 // Defines values for GitHubConnectionState.
 const (
-	Active  GitHubConnectionState = "active"
-	Expired GitHubConnectionState = "expired"
-	Revoked GitHubConnectionState = "revoked"
+	GitHubConnectionStateActive  GitHubConnectionState = "active"
+	GitHubConnectionStateExpired GitHubConnectionState = "expired"
+	GitHubConnectionStateRevoked GitHubConnectionState = "revoked"
 )
 
 // Valid indicates whether the value is a known member of the GitHubConnectionState enum.
 func (e GitHubConnectionState) Valid() bool {
 	switch e {
-	case Active:
+	case GitHubConnectionStateActive:
 		return true
-	case Expired:
+	case GitHubConnectionStateExpired:
 		return true
-	case Revoked:
+	case GitHubConnectionStateRevoked:
 		return true
 	default:
 		return false
@@ -975,6 +1017,9 @@ type AccountTokenPurpose string
 
 // AccountUser defines model for AccountUser.
 type AccountUser struct {
+	// Admin Whether the account administers this server from the app's Admin settings.
+	Admin bool `json:"admin"`
+
 	// Email The email that identifies the account, submitted at password signup or last reported by Google. A submitted email is not verified.
 	Email string `json:"email"`
 	Id    string `json:"id"`
@@ -985,6 +1030,38 @@ type AccountUser struct {
 
 // AccountUserMethod How the account signs in, fixed when it was created.
 type AccountUserMethod string
+
+// AdminAccount defines model for AdminAccount.
+type AdminAccount struct {
+	Admin     bool  `json:"admin"`
+	CreatedAt int64 `json:"createdAt"`
+	Disabled  bool  `json:"disabled"`
+
+	// Email The email that identifies the account, submitted at password signup or last reported by Google. A submitted email is not verified.
+	Email string `json:"email"`
+	Id    string `json:"id"`
+
+	// Method How the account signs in, fixed when it was created.
+	Method AdminAccountMethod `json:"method"`
+}
+
+// AdminAccountMethod How the account signs in, fixed when it was created.
+type AdminAccountMethod string
+
+// AdminInvite defines model for AdminInvite.
+type AdminInvite struct {
+	CreatedAt int64             `json:"createdAt"`
+	Email     string            `json:"email"`
+	ExpiresAt int64             `json:"expiresAt"`
+	Id        string            `json:"id"`
+	Status    AdminInviteStatus `json:"status"`
+
+	// UsedBy Email of the account the invite created; null until used or after that account is deleted.
+	UsedBy nullable.Nullable[string] `json:"usedBy"`
+}
+
+// AdminInviteStatus defines model for AdminInvite.Status.
+type AdminInviteStatus string
 
 // AgentReviewComment defines model for AgentReviewComment.
 type AgentReviewComment struct {
@@ -1046,6 +1123,24 @@ type AgentSession struct {
 	Harness string  `json:"harness"`
 	Id      string  `json:"id"`
 	Name    *string `json:"name,omitempty"`
+}
+
+// AppSettings defines model for AppSettings.
+type AppSettings struct {
+	// HistoryRetentionDays Days pull request history is kept after a pull request's last event. Readers page back through History as far as it keeps.
+	HistoryRetentionDays int `json:"historyRetentionDays"`
+
+	// PasswordSignup Whether new accounts can choose a password, by signup or invite. Existing password accounts always sign in.
+	PasswordSignup bool `json:"passwordSignup"`
+
+	// PublicPullRequests Whether anyone, without signing in, can open read-only previews of public GitHub pull requests. Takes effect only on servers with the GitHub integration and DIFFX_SERVER_GITHUB_PUBLIC_INSTALLATION_ID.
+	PublicPullRequests bool `json:"publicPullRequests"`
+
+	// PublicRetentionDays Days a public pull request preview is kept after its last fetch. Applies to previews fetched after the change.
+	PublicRetentionDays int `json:"publicRetentionDays"`
+
+	// Signup Whether people can create accounts without an invite. Invites work either way.
+	Signup bool `json:"signup"`
 }
 
 // Bootstrap defines model for Bootstrap.
@@ -2117,6 +2212,12 @@ type SessionCapabilities struct {
 	} `json:"review"`
 }
 
+// SetupToken defines model for SetupToken.
+type SetupToken struct {
+	// Token The secret from the setup link's `#t=` fragment.
+	Token string `json:"token"`
+}
+
 // UpdateComment defines model for UpdateComment.
 type UpdateComment struct {
 	Body   *string              `json:"body,omitempty"`
@@ -2131,6 +2232,9 @@ type User struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 }
+
+// AccountId defines model for AccountId.
+type AccountId = string
 
 // CommentAuthorFilter defines model for CommentAuthorFilter.
 type CommentAuthorFilter = CommentAuthorKind
@@ -2229,6 +2333,64 @@ type CreateAccountTokenJSONBodyPurpose string
 
 // RevokeAccountTokenParams defines parameters for RevokeAccountToken.
 type RevokeAccountTokenParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// DeleteAdminAccountParams defines parameters for DeleteAdminAccount.
+type DeleteAdminAccountParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// SetAdminAccountRoleJSONBody defines parameters for SetAdminAccountRole.
+type SetAdminAccountRoleJSONBody struct {
+	Admin bool `json:"admin"`
+}
+
+// SetAdminAccountRoleParams defines parameters for SetAdminAccountRole.
+type SetAdminAccountRoleParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// DisableAdminAccountParams defines parameters for DisableAdminAccount.
+type DisableAdminAccountParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// EnableAdminAccountParams defines parameters for EnableAdminAccount.
+type EnableAdminAccountParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// CreateAdminPasswordResetParams defines parameters for CreateAdminPasswordReset.
+type CreateAdminPasswordResetParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// CreateAdminInviteJSONBody defines parameters for CreateAdminInvite.
+type CreateAdminInviteJSONBody struct {
+	Email string `json:"email"`
+}
+
+// CreateAdminInviteParams defines parameters for CreateAdminInvite.
+type CreateAdminInviteParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// RevokeAdminInviteParams defines parameters for RevokeAdminInvite.
+type RevokeAdminInviteParams struct {
+	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
+	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
+}
+
+// PutAppSettingsParams defines parameters for PutAppSettings.
+type PutAppSettingsParams struct {
 	// XCSRFToken Required for unsafe requests authenticated through a distributed browser session; attached by browser identity transport. Not applicable to local or bearer credentials.
 	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
 }
@@ -2560,11 +2722,27 @@ type TestPushSubscriptionParams struct {
 	XCSRFToken *CsrfToken `json:"X-CSRF-Token,omitempty"`
 }
 
+// CompleteSetupJSONBody defines parameters for CompleteSetup.
+type CompleteSetupJSONBody struct {
+	Email    openapi_types.Email `json:"email"`
+	Password string              `json:"password"`
+	Token    string              `json:"token"`
+}
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody ChangePasswordJSONBody
 
 // CreateAccountTokenJSONRequestBody defines body for CreateAccountToken for application/json ContentType.
 type CreateAccountTokenJSONRequestBody CreateAccountTokenJSONBody
+
+// SetAdminAccountRoleJSONRequestBody defines body for SetAdminAccountRole for application/json ContentType.
+type SetAdminAccountRoleJSONRequestBody SetAdminAccountRoleJSONBody
+
+// CreateAdminInviteJSONRequestBody defines body for CreateAdminInvite for application/json ContentType.
+type CreateAdminInviteJSONRequestBody CreateAdminInviteJSONBody
+
+// PutAppSettingsJSONRequestBody defines body for PutAppSettings for application/json ContentType.
+type PutAppSettingsJSONRequestBody = AppSettings
 
 // StartGoogleSignInJSONRequestBody defines body for StartGoogleSignIn for application/json ContentType.
 type StartGoogleSignInJSONRequestBody StartGoogleSignInJSONBody
@@ -2631,6 +2809,12 @@ type LookupPasswordResetJSONRequestBody = ResetToken
 
 // PutPushSubscriptionJSONRequestBody defines body for PutPushSubscription for application/json ContentType.
 type PutPushSubscriptionJSONRequestBody = PushSubscriptionInput
+
+// CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
+type CompleteSetupJSONRequestBody CompleteSetupJSONBody
+
+// StartGoogleSetupJSONRequestBody defines body for StartGoogleSetup for application/json ContentType.
+type StartGoogleSetupJSONRequestBody = SetupToken
 
 // AsBootstrap0 returns the union data inside the Bootstrap as a Bootstrap0
 func (t Bootstrap) AsBootstrap0() (Bootstrap0, error) {
@@ -2811,6 +2995,82 @@ type ClientInterface interface {
 	//
 	// Revoke an account token immediately. Distributed browser sessions only.
 	RevokeAccountToken(ctx context.Context, tokenId string, params *RevokeAccountTokenParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAdminAccounts performs a GET /api/v2/admin/accounts (the `ListAdminAccounts` operationId) request.
+	//
+	// Admins' distributed browser sessions only; every other caller, signed in or not, gets 404. Every account, including admins and disabled ones.
+	ListAdminAccounts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAdminAccount performs a DELETE /api/v2/admin/accounts/{accountId} (the `DeleteAdminAccount` operationId) request.
+	//
+	// Admins only (otherwise 404). Delete another account and everything it owns. 403 for the current admin; 409 when it would leave no enabled admin.
+	DeleteAdminAccount(ctx context.Context, accountId AccountId, params *DeleteAdminAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAdminAccountRoleWithBody performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+	SetAdminAccountRoleWithBody(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAdminAccountRole performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+	SetAdminAccountRole(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, body SetAdminAccountRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DisableAdminAccount performs a POST /api/v2/admin/accounts/{accountId}/disable (the `DisableAdminAccount` operationId) request.
+	//
+	// Admins only (otherwise 404). Block another account's sign-in and revoke its browser sessions and API tokens; every server replica stops its active services. 403 for the current admin; 409 when it would leave no enabled admin.
+	DisableAdminAccount(ctx context.Context, accountId AccountId, params *DisableAdminAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EnableAdminAccount performs a POST /api/v2/admin/accounts/{accountId}/enable (the `EnableAdminAccount` operationId) request.
+	//
+	// Admins only (otherwise 404). Allow another account to sign in again. Revoked sessions and tokens stay revoked. 403 for the current admin.
+	EnableAdminAccount(ctx context.Context, accountId AccountId, params *EnableAdminAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAdminPasswordReset performs a POST /api/v2/admin/accounts/{accountId}/password-reset (the `CreateAdminPasswordReset` operationId) request.
+	//
+	// Admins only (otherwise 404). Issue a one-time reset link for a password account, replacing its pending one. The link opens the app, is returned only here and expires after 24 hours. Google accounts are 404.
+	CreateAdminPasswordReset(ctx context.Context, accountId AccountId, params *CreateAdminPasswordResetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAdminInvites performs a GET /api/v2/admin/invites (the `ListAdminInvites` operationId) request.
+	//
+	// Admins only (otherwise 404). Every invite, newest first. Never exposes invite secrets.
+	ListAdminInvites(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAdminInviteWithBody performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+	CreateAdminInviteWithBody(ctx context.Context, params *CreateAdminInviteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAdminInvite performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+	CreateAdminInvite(ctx context.Context, params *CreateAdminInviteParams, body CreateAdminInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevokeAdminInvite performs a DELETE /api/v2/admin/invites/{inviteId} (the `RevokeAdminInvite` operationId) request.
+	//
+	// Admins only (otherwise 404). Revoke a pending invite. Used or revoked invites are 404.
+	RevokeAdminInvite(ctx context.Context, inviteId string, params *RevokeAdminInviteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAppSettings performs a GET /api/v2/admin/settings (the `GetAppSettings` operationId) request.
+	//
+	// Admins only (otherwise 404). The admission settings, read from the database.
+	GetAppSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAppSettingsWithBody performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+	PutAppSettingsWithBody(ctx context.Context, params *PutAppSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutAppSettings performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+	PutAppSettings(ctx context.Context, params *PutAppSettingsParams, body PutAppSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// StartGoogleSignInWithBody performs a POST /api/v2/auth/google (the `StartGoogleSignIn` operationId) request,
 	// with any type of body and a specified content type.
@@ -3294,6 +3554,30 @@ type ClientInterface interface {
 	// Send a test notification to a device of this account and wait for the push service's answer. A device the push service reports gone is removed and answers 404. Distributed browser sessions only.
 	TestPushSubscription(ctx context.Context, subscriptionId string, params *TestPushSubscriptionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CompleteSetupWithBody performs a POST /api/v2/setup (the `CompleteSetup` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+	CompleteSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteSetup performs a POST /api/v2/setup (the `CompleteSetup` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+	CompleteSetup(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartGoogleSetupWithBody performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+	StartGoogleSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartGoogleSetup performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+	StartGoogleSetup(ctx context.Context, body StartGoogleSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetLiveness performs a GET /healthz (the `GetLiveness` operationId) request.
 	//
 	// Distributed only. Unauthenticated liveness probe; answers while the process serves, without contacting the database.
@@ -3419,6 +3703,222 @@ func (c *Client) CreateAccountToken(ctx context.Context, params *CreateAccountTo
 // Revoke an account token immediately. Distributed browser sessions only.
 func (c *Client) RevokeAccountToken(ctx context.Context, tokenId string, params *RevokeAccountTokenParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeAccountTokenRequest(c.Server, tokenId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAdminAccounts performs a GET /api/v2/admin/accounts (the `ListAdminAccounts` operationId) request.
+//
+// Admins' distributed browser sessions only; every other caller, signed in or not, gets 404. Every account, including admins and disabled ones.
+func (c *Client) ListAdminAccounts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAdminAccountsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteAdminAccount performs a DELETE /api/v2/admin/accounts/{accountId} (the `DeleteAdminAccount` operationId) request.
+//
+// Admins only (otherwise 404). Delete another account and everything it owns. 403 for the current admin; 409 when it would leave no enabled admin.
+func (c *Client) DeleteAdminAccount(ctx context.Context, accountId AccountId, params *DeleteAdminAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAdminAccountRequest(c.Server, accountId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAdminAccountRoleWithBody performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request,
+// with any type of body and a specified content type.
+//
+// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+func (c *Client) SetAdminAccountRoleWithBody(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAdminAccountRoleRequestWithBody(c.Server, accountId, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAdminAccountRole performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+func (c *Client) SetAdminAccountRole(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, body SetAdminAccountRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAdminAccountRoleRequest(c.Server, accountId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DisableAdminAccount performs a POST /api/v2/admin/accounts/{accountId}/disable (the `DisableAdminAccount` operationId) request.
+//
+// Admins only (otherwise 404). Block another account's sign-in and revoke its browser sessions and API tokens; every server replica stops its active services. 403 for the current admin; 409 when it would leave no enabled admin.
+func (c *Client) DisableAdminAccount(ctx context.Context, accountId AccountId, params *DisableAdminAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDisableAdminAccountRequest(c.Server, accountId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EnableAdminAccount performs a POST /api/v2/admin/accounts/{accountId}/enable (the `EnableAdminAccount` operationId) request.
+//
+// Admins only (otherwise 404). Allow another account to sign in again. Revoked sessions and tokens stay revoked. 403 for the current admin.
+func (c *Client) EnableAdminAccount(ctx context.Context, accountId AccountId, params *EnableAdminAccountParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEnableAdminAccountRequest(c.Server, accountId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAdminPasswordReset performs a POST /api/v2/admin/accounts/{accountId}/password-reset (the `CreateAdminPasswordReset` operationId) request.
+//
+// Admins only (otherwise 404). Issue a one-time reset link for a password account, replacing its pending one. The link opens the app, is returned only here and expires after 24 hours. Google accounts are 404.
+func (c *Client) CreateAdminPasswordReset(ctx context.Context, accountId AccountId, params *CreateAdminPasswordResetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAdminPasswordResetRequest(c.Server, accountId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAdminInvites performs a GET /api/v2/admin/invites (the `ListAdminInvites` operationId) request.
+//
+// Admins only (otherwise 404). Every invite, newest first. Never exposes invite secrets.
+func (c *Client) ListAdminInvites(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAdminInvitesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAdminInviteWithBody performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request,
+// with any type of body and a specified content type.
+//
+// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+func (c *Client) CreateAdminInviteWithBody(ctx context.Context, params *CreateAdminInviteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAdminInviteRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAdminInvite performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+func (c *Client) CreateAdminInvite(ctx context.Context, params *CreateAdminInviteParams, body CreateAdminInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAdminInviteRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevokeAdminInvite performs a DELETE /api/v2/admin/invites/{inviteId} (the `RevokeAdminInvite` operationId) request.
+//
+// Admins only (otherwise 404). Revoke a pending invite. Used or revoked invites are 404.
+func (c *Client) RevokeAdminInvite(ctx context.Context, inviteId string, params *RevokeAdminInviteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeAdminInviteRequest(c.Server, inviteId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAppSettings performs a GET /api/v2/admin/settings (the `GetAppSettings` operationId) request.
+//
+// Admins only (otherwise 404). The admission settings, read from the database.
+func (c *Client) GetAppSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAppSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAppSettingsWithBody performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request,
+// with any type of body and a specified content type.
+//
+// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+func (c *Client) PutAppSettingsWithBody(ctx context.Context, params *PutAppSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAppSettingsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutAppSettings performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+func (c *Client) PutAppSettings(ctx context.Context, params *PutAppSettingsParams, body PutAppSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutAppSettingsRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4931,6 +5431,70 @@ func (c *Client) TestPushSubscription(ctx context.Context, subscriptionId string
 	return c.Client.Do(req)
 }
 
+// CompleteSetupWithBody performs a POST /api/v2/setup (the `CompleteSetup` operationId) request,
+// with any type of body and a specified content type.
+//
+// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+func (c *Client) CompleteSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteSetupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteSetup performs a POST /api/v2/setup (the `CompleteSetup` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+func (c *Client) CompleteSetup(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteSetupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartGoogleSetupWithBody performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request,
+// with any type of body and a specified content type.
+//
+// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+func (c *Client) StartGoogleSetupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGoogleSetupRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartGoogleSetup performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+func (c *Client) StartGoogleSetup(ctx context.Context, body StartGoogleSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGoogleSetupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetLiveness performs a GET /healthz (the `GetLiveness` operationId) request.
 //
 // Distributed only. Unauthenticated liveness probe; answers while the process serves, without contacting the database.
@@ -5204,6 +5768,504 @@ func NewRevokeAccountTokenRequest(server string, tokenId string, params *RevokeA
 	if err != nil {
 		return nil, err
 	}
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewListAdminAccountsRequest constructs an http.Request for the ListAdminAccounts method
+func NewListAdminAccountsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/accounts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteAdminAccountRequest constructs an http.Request for the DeleteAdminAccount method
+func NewDeleteAdminAccountRequest(server string, accountId AccountId, params *DeleteAdminAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/accounts/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewSetAdminAccountRoleRequest calls the generic SetAdminAccountRole builder with application/json body
+func NewSetAdminAccountRoleRequest(server string, accountId AccountId, params *SetAdminAccountRoleParams, body SetAdminAccountRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetAdminAccountRoleRequestWithBody(server, accountId, params, "application/json", bodyReader)
+}
+
+// NewSetAdminAccountRoleRequestWithBody constructs an http.Request for the SetAdminAccountRole method, with any body, and a specified content type
+func NewSetAdminAccountRoleRequestWithBody(server string, accountId AccountId, params *SetAdminAccountRoleParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/accounts/%s/admin", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDisableAdminAccountRequest constructs an http.Request for the DisableAdminAccount method
+func NewDisableAdminAccountRequest(server string, accountId AccountId, params *DisableAdminAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/accounts/%s/disable", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewEnableAdminAccountRequest constructs an http.Request for the EnableAdminAccount method
+func NewEnableAdminAccountRequest(server string, accountId AccountId, params *EnableAdminAccountParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/accounts/%s/enable", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewCreateAdminPasswordResetRequest constructs an http.Request for the CreateAdminPasswordReset method
+func NewCreateAdminPasswordResetRequest(server string, accountId AccountId, params *CreateAdminPasswordResetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "accountId", accountId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/accounts/%s/password-reset", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewListAdminInvitesRequest constructs an http.Request for the ListAdminInvites method
+func NewListAdminInvitesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/invites")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAdminInviteRequest calls the generic CreateAdminInvite builder with application/json body
+func NewCreateAdminInviteRequest(server string, params *CreateAdminInviteParams, body CreateAdminInviteJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAdminInviteRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCreateAdminInviteRequestWithBody constructs an http.Request for the CreateAdminInvite method, with any body, and a specified content type
+func NewCreateAdminInviteRequestWithBody(server string, params *CreateAdminInviteParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/invites")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewRevokeAdminInviteRequest constructs an http.Request for the RevokeAdminInvite method
+func NewRevokeAdminInviteRequest(server string, inviteId string, params *RevokeAdminInviteParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "inviteId", inviteId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/invites/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.XCSRFToken != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-CSRF-Token", *params.XCSRFToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-CSRF-Token", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetAppSettingsRequest constructs an http.Request for the GetAppSettings method
+func NewGetAppSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutAppSettingsRequest calls the generic PutAppSettings builder with application/json body
+func NewPutAppSettingsRequest(server string, params *PutAppSettingsParams, body PutAppSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutAppSettingsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewPutAppSettingsRequestWithBody constructs an http.Request for the PutAppSettings method, with any body, and a specified content type
+func NewPutAppSettingsRequestWithBody(server string, params *PutAppSettingsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/admin/settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	if params != nil {
 
@@ -9483,6 +10545,86 @@ func NewTestPushSubscriptionRequest(server string, subscriptionId string, params
 	return req, nil
 }
 
+// NewCompleteSetupRequest calls the generic CompleteSetup builder with application/json body
+func NewCompleteSetupRequest(server string, body CompleteSetupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteSetupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCompleteSetupRequestWithBody constructs an http.Request for the CompleteSetup method, with any body, and a specified content type
+func NewCompleteSetupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/setup")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartGoogleSetupRequest calls the generic StartGoogleSetup builder with application/json body
+func NewStartGoogleSetupRequest(server string, body StartGoogleSetupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartGoogleSetupRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartGoogleSetupRequestWithBody constructs an http.Request for the StartGoogleSetup method, with any body, and a specified content type
+func NewStartGoogleSetupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v2/setup/google")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetLivenessRequest constructs an http.Request for the GetLiveness method
 func NewGetLivenessRequest(server string) (*http.Request, error) {
 	var err error
@@ -9636,6 +10778,104 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	RevokeAccountTokenWithResponse(ctx context.Context, tokenId string, params *RevokeAccountTokenParams, reqEditors ...RequestEditorFn) (*RevokeAccountTokenResponse, error)
+
+	// ListAdminAccountsWithResponse performs a GET /api/v2/admin/accounts (the `ListAdminAccounts` operationId) request.
+	//
+	// Admins' distributed browser sessions only; every other caller, signed in or not, gets 404. Every account, including admins and disabled ones.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListAdminAccountsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAdminAccountsResponse, error)
+
+	// DeleteAdminAccountWithResponse performs a DELETE /api/v2/admin/accounts/{accountId} (the `DeleteAdminAccount` operationId) request.
+	//
+	// Admins only (otherwise 404). Delete another account and everything it owns. 403 for the current admin; 409 when it would leave no enabled admin.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteAdminAccountWithResponse(ctx context.Context, accountId AccountId, params *DeleteAdminAccountParams, reqEditors ...RequestEditorFn) (*DeleteAdminAccountResponse, error)
+
+	// SetAdminAccountRoleWithBodyWithResponse performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	SetAdminAccountRoleWithBodyWithResponse(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAdminAccountRoleResponse, error)
+
+	// SetAdminAccountRoleWithResponse performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+	SetAdminAccountRoleWithResponse(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, body SetAdminAccountRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAdminAccountRoleResponse, error)
+
+	// DisableAdminAccountWithResponse performs a POST /api/v2/admin/accounts/{accountId}/disable (the `DisableAdminAccount` operationId) request.
+	//
+	// Admins only (otherwise 404). Block another account's sign-in and revoke its browser sessions and API tokens; every server replica stops its active services. 403 for the current admin; 409 when it would leave no enabled admin.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DisableAdminAccountWithResponse(ctx context.Context, accountId AccountId, params *DisableAdminAccountParams, reqEditors ...RequestEditorFn) (*DisableAdminAccountResponse, error)
+
+	// EnableAdminAccountWithResponse performs a POST /api/v2/admin/accounts/{accountId}/enable (the `EnableAdminAccount` operationId) request.
+	//
+	// Admins only (otherwise 404). Allow another account to sign in again. Revoked sessions and tokens stay revoked. 403 for the current admin.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	EnableAdminAccountWithResponse(ctx context.Context, accountId AccountId, params *EnableAdminAccountParams, reqEditors ...RequestEditorFn) (*EnableAdminAccountResponse, error)
+
+	// CreateAdminPasswordResetWithResponse performs a POST /api/v2/admin/accounts/{accountId}/password-reset (the `CreateAdminPasswordReset` operationId) request.
+	//
+	// Admins only (otherwise 404). Issue a one-time reset link for a password account, replacing its pending one. The link opens the app, is returned only here and expires after 24 hours. Google accounts are 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateAdminPasswordResetWithResponse(ctx context.Context, accountId AccountId, params *CreateAdminPasswordResetParams, reqEditors ...RequestEditorFn) (*CreateAdminPasswordResetResponse, error)
+
+	// ListAdminInvitesWithResponse performs a GET /api/v2/admin/invites (the `ListAdminInvites` operationId) request.
+	//
+	// Admins only (otherwise 404). Every invite, newest first. Never exposes invite secrets.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListAdminInvitesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAdminInvitesResponse, error)
+
+	// CreateAdminInviteWithBodyWithResponse performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CreateAdminInviteWithBodyWithResponse(ctx context.Context, params *CreateAdminInviteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAdminInviteResponse, error)
+
+	// CreateAdminInviteWithResponse performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+	CreateAdminInviteWithResponse(ctx context.Context, params *CreateAdminInviteParams, body CreateAdminInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAdminInviteResponse, error)
+
+	// RevokeAdminInviteWithResponse performs a DELETE /api/v2/admin/invites/{inviteId} (the `RevokeAdminInvite` operationId) request.
+	//
+	// Admins only (otherwise 404). Revoke a pending invite. Used or revoked invites are 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	RevokeAdminInviteWithResponse(ctx context.Context, inviteId string, params *RevokeAdminInviteParams, reqEditors ...RequestEditorFn) (*RevokeAdminInviteResponse, error)
+
+	// GetAppSettingsWithResponse performs a GET /api/v2/admin/settings (the `GetAppSettings` operationId) request.
+	//
+	// Admins only (otherwise 404). The admission settings, read from the database.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetAppSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppSettingsResponse, error)
+
+	// PutAppSettingsWithBodyWithResponse performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	PutAppSettingsWithBodyWithResponse(ctx context.Context, params *PutAppSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAppSettingsResponse, error)
+
+	// PutAppSettingsWithResponse performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+	PutAppSettingsWithResponse(ctx context.Context, params *PutAppSettingsParams, body PutAppSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAppSettingsResponse, error)
 
 	// StartGoogleSignInWithBodyWithResponse performs a POST /api/v2/auth/google (the `StartGoogleSignIn` operationId) request,
 	// with any type of body and a specified content type.
@@ -10279,6 +11519,34 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	TestPushSubscriptionWithResponse(ctx context.Context, subscriptionId string, params *TestPushSubscriptionParams, reqEditors ...RequestEditorFn) (*TestPushSubscriptionResponse, error)
 
+	// CompleteSetupWithBodyWithResponse performs a POST /api/v2/setup (the `CompleteSetup` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CompleteSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteSetupResponse, error)
+
+	// CompleteSetupWithResponse performs a POST /api/v2/setup (the `CompleteSetup` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+	CompleteSetupWithResponse(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteSetupResponse, error)
+
+	// StartGoogleSetupWithBodyWithResponse performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	StartGoogleSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGoogleSetupResponse, error)
+
+	// StartGoogleSetupWithResponse performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+	StartGoogleSetupWithResponse(ctx context.Context, body StartGoogleSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGoogleSetupResponse, error)
+
 	// GetLivenessWithResponse performs a GET /healthz (the `GetLiveness` operationId) request.
 	//
 	// Distributed only. Unauthenticated liveness probe; answers while the process serves, without contacting the database.
@@ -10737,6 +12005,701 @@ func (r RevokeAccountTokenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeAccountTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAdminAccountsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Accounts []AdminAccount `json:"accounts"`
+	}
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAdminAccountsResponse) GetJSON200() *struct {
+	Accounts []AdminAccount `json:"accounts"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListAdminAccountsResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListAdminAccountsResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAdminAccountsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAdminAccountsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAdminAccountsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAdminAccountsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteAdminAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteAdminAccountResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteAdminAccountResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteAdminAccountResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DeleteAdminAccountResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteAdminAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAdminAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAdminAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAdminAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetAdminAccountRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetAdminAccountRoleResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetAdminAccountRoleResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetAdminAccountRoleResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetAdminAccountRoleResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r SetAdminAccountRoleResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetAdminAccountRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetAdminAccountRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetAdminAccountRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetAdminAccountRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DisableAdminAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DisableAdminAccountResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DisableAdminAccountResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DisableAdminAccountResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r DisableAdminAccountResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DisableAdminAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DisableAdminAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DisableAdminAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DisableAdminAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EnableAdminAccountResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r EnableAdminAccountResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r EnableAdminAccountResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r EnableAdminAccountResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EnableAdminAccountResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EnableAdminAccountResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EnableAdminAccountResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EnableAdminAccountResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAdminPasswordResetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *struct {
+		ExpiresAt int64  `json:"expiresAt"`
+		Url       string `json:"url"`
+	}
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAdminPasswordResetResponse) GetJSON201() *struct {
+	ExpiresAt int64  `json:"expiresAt"`
+	Url       string `json:"url"`
+} {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateAdminPasswordResetResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateAdminPasswordResetResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r CreateAdminPasswordResetResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAdminPasswordResetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAdminPasswordResetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAdminPasswordResetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAdminPasswordResetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAdminInvitesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Invites []AdminInvite `json:"invites"`
+	}
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAdminInvitesResponse) GetJSON200() *struct {
+	Invites []AdminInvite `json:"invites"`
+} {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListAdminInvitesResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r ListAdminInvitesResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAdminInvitesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAdminInvitesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAdminInvitesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAdminInvitesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAdminInviteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *struct {
+		Invite AdminInvite `json:"invite"`
+		Url    string      `json:"url"`
+	}
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAdminInviteResponse) GetJSON201() *struct {
+	Invite AdminInvite `json:"invite"`
+	Url    string      `json:"url"`
+} {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateAdminInviteResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateAdminInviteResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateAdminInviteResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateAdminInviteResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r CreateAdminInviteResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAdminInviteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAdminInviteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAdminInviteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAdminInviteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RevokeAdminInviteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r RevokeAdminInviteResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r RevokeAdminInviteResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r RevokeAdminInviteResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevokeAdminInviteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeAdminInviteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeAdminInviteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeAdminInviteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAppSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppSettings
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAppSettingsResponse) GetJSON200() *AppSettings {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetAppSettingsResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r GetAppSettingsResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAppSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAppSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAppSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAppSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutAppSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppSettings
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutAppSettingsResponse) GetJSON200() *AppSettings {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PutAppSettingsResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PutAppSettingsResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PutAppSettingsResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r PutAppSettingsResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PutAppSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutAppSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutAppSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutAppSettingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15304,6 +17267,165 @@ func (r TestPushSubscriptionResponse) ContentType() string {
 	return ""
 }
 
+type CompleteSetupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Bootstrap
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Problem
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CompleteSetupResponse) GetJSON200() *Bootstrap {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CompleteSetupResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CompleteSetupResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CompleteSetupResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CompleteSetupResponse) GetApplicationproblemJSON409() *Problem {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CompleteSetupResponse) GetApplicationproblemJSON429() *Problem {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r CompleteSetupResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteSetupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteSetupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteSetupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartGoogleSetupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GoogleAuthorization
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Problem
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Problem
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Problem
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Problem
+	// ApplicationproblemJSONDefault the response for an HTTP default `application/problem+json` response
+	ApplicationproblemJSONDefault *Problem
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartGoogleSetupResponse) GetJSON200() *GoogleAuthorization {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r StartGoogleSetupResponse) GetApplicationproblemJSON400() *Problem {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r StartGoogleSetupResponse) GetApplicationproblemJSON403() *Problem {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r StartGoogleSetupResponse) GetApplicationproblemJSON404() *Problem {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r StartGoogleSetupResponse) GetApplicationproblemJSON429() *Problem {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSONDefault returns the response for an HTTP default `application/problem+json` response
+func (r StartGoogleSetupResponse) GetApplicationproblemJSONDefault() *Problem {
+	return r.ApplicationproblemJSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartGoogleSetupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartGoogleSetupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartGoogleSetupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartGoogleSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetLivenessResponse200Headers the declared response headers of an HTTP 200 response for GetLiveness
 type GetLivenessResponse200Headers struct {
 	CacheControl string
@@ -15523,6 +17645,188 @@ func (c *ClientWithResponses) RevokeAccountTokenWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseRevokeAccountTokenResponse(rsp)
+}
+
+// ListAdminAccountsWithResponse performs a GET /api/v2/admin/accounts (the `ListAdminAccounts` operationId) request.
+//
+// Admins' distributed browser sessions only; every other caller, signed in or not, gets 404. Every account, including admins and disabled ones.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListAdminAccountsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAdminAccountsResponse, error) {
+	rsp, err := c.ListAdminAccounts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAdminAccountsResponse(rsp)
+}
+
+// DeleteAdminAccountWithResponse performs a DELETE /api/v2/admin/accounts/{accountId} (the `DeleteAdminAccount` operationId) request.
+//
+// Admins only (otherwise 404). Delete another account and everything it owns. 403 for the current admin; 409 when it would leave no enabled admin.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteAdminAccountWithResponse(ctx context.Context, accountId AccountId, params *DeleteAdminAccountParams, reqEditors ...RequestEditorFn) (*DeleteAdminAccountResponse, error) {
+	rsp, err := c.DeleteAdminAccount(ctx, accountId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAdminAccountResponse(rsp)
+}
+
+// SetAdminAccountRoleWithBodyWithResponse performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request,
+// with any type of body and a specified content type.
+//
+// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) SetAdminAccountRoleWithBodyWithResponse(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAdminAccountRoleResponse, error) {
+	rsp, err := c.SetAdminAccountRoleWithBody(ctx, accountId, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAdminAccountRoleResponse(rsp)
+}
+
+// SetAdminAccountRoleWithResponse performs a PUT /api/v2/admin/accounts/{accountId}/admin (the `SetAdminAccountRole` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Admins only (otherwise 404). Promote another account to admin or demote it. 403 for the current admin; 409 when demoting would leave no enabled admin.
+func (c *ClientWithResponses) SetAdminAccountRoleWithResponse(ctx context.Context, accountId AccountId, params *SetAdminAccountRoleParams, body SetAdminAccountRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAdminAccountRoleResponse, error) {
+	rsp, err := c.SetAdminAccountRole(ctx, accountId, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAdminAccountRoleResponse(rsp)
+}
+
+// DisableAdminAccountWithResponse performs a POST /api/v2/admin/accounts/{accountId}/disable (the `DisableAdminAccount` operationId) request.
+//
+// Admins only (otherwise 404). Block another account's sign-in and revoke its browser sessions and API tokens; every server replica stops its active services. 403 for the current admin; 409 when it would leave no enabled admin.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DisableAdminAccountWithResponse(ctx context.Context, accountId AccountId, params *DisableAdminAccountParams, reqEditors ...RequestEditorFn) (*DisableAdminAccountResponse, error) {
+	rsp, err := c.DisableAdminAccount(ctx, accountId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDisableAdminAccountResponse(rsp)
+}
+
+// EnableAdminAccountWithResponse performs a POST /api/v2/admin/accounts/{accountId}/enable (the `EnableAdminAccount` operationId) request.
+//
+// Admins only (otherwise 404). Allow another account to sign in again. Revoked sessions and tokens stay revoked. 403 for the current admin.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) EnableAdminAccountWithResponse(ctx context.Context, accountId AccountId, params *EnableAdminAccountParams, reqEditors ...RequestEditorFn) (*EnableAdminAccountResponse, error) {
+	rsp, err := c.EnableAdminAccount(ctx, accountId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEnableAdminAccountResponse(rsp)
+}
+
+// CreateAdminPasswordResetWithResponse performs a POST /api/v2/admin/accounts/{accountId}/password-reset (the `CreateAdminPasswordReset` operationId) request.
+//
+// Admins only (otherwise 404). Issue a one-time reset link for a password account, replacing its pending one. The link opens the app, is returned only here and expires after 24 hours. Google accounts are 404.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateAdminPasswordResetWithResponse(ctx context.Context, accountId AccountId, params *CreateAdminPasswordResetParams, reqEditors ...RequestEditorFn) (*CreateAdminPasswordResetResponse, error) {
+	rsp, err := c.CreateAdminPasswordReset(ctx, accountId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAdminPasswordResetResponse(rsp)
+}
+
+// ListAdminInvitesWithResponse performs a GET /api/v2/admin/invites (the `ListAdminInvites` operationId) request.
+//
+// Admins only (otherwise 404). Every invite, newest first. Never exposes invite secrets.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListAdminInvitesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAdminInvitesResponse, error) {
+	rsp, err := c.ListAdminInvites(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAdminInvitesResponse(rsp)
+}
+
+// CreateAdminInviteWithBodyWithResponse performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request,
+// with any type of body and a specified content type.
+//
+// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CreateAdminInviteWithBodyWithResponse(ctx context.Context, params *CreateAdminInviteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAdminInviteResponse, error) {
+	rsp, err := c.CreateAdminInviteWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAdminInviteResponse(rsp)
+}
+
+// CreateAdminInviteWithResponse performs a POST /api/v2/admin/invites (the `CreateAdminInvite` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Admins only (otherwise 404). Invite an email as a member; admins come only from setup or promotion. Replaces the email's pending invite. The link is returned only here and expires after 48 hours; it is accepted with Google (matching verified email) or, while password signup is on, a password. Invites work whether or not signup is open. 409 when an account already uses the email.
+func (c *ClientWithResponses) CreateAdminInviteWithResponse(ctx context.Context, params *CreateAdminInviteParams, body CreateAdminInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAdminInviteResponse, error) {
+	rsp, err := c.CreateAdminInvite(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAdminInviteResponse(rsp)
+}
+
+// RevokeAdminInviteWithResponse performs a DELETE /api/v2/admin/invites/{inviteId} (the `RevokeAdminInvite` operationId) request.
+//
+// Admins only (otherwise 404). Revoke a pending invite. Used or revoked invites are 404.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) RevokeAdminInviteWithResponse(ctx context.Context, inviteId string, params *RevokeAdminInviteParams, reqEditors ...RequestEditorFn) (*RevokeAdminInviteResponse, error) {
+	rsp, err := c.RevokeAdminInvite(ctx, inviteId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeAdminInviteResponse(rsp)
+}
+
+// GetAppSettingsWithResponse performs a GET /api/v2/admin/settings (the `GetAppSettings` operationId) request.
+//
+// Admins only (otherwise 404). The admission settings, read from the database.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetAppSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAppSettingsResponse, error) {
+	rsp, err := c.GetAppSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAppSettingsResponse(rsp)
+}
+
+// PutAppSettingsWithBodyWithResponse performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request,
+// with any type of body and a specified content type.
+//
+// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) PutAppSettingsWithBodyWithResponse(ctx context.Context, params *PutAppSettingsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutAppSettingsResponse, error) {
+	rsp, err := c.PutAppSettingsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAppSettingsResponse(rsp)
+}
+
+// PutAppSettingsWithResponse performs a PUT /api/v2/admin/settings (the `PutAppSettings` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Admins only (otherwise 404). Replace the admission settings. Every diffx-server replica applies them within moments; signup checks re-read them as they create an account, so a closed setting takes effect immediately.
+func (c *ClientWithResponses) PutAppSettingsWithResponse(ctx context.Context, params *PutAppSettingsParams, body PutAppSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutAppSettingsResponse, error) {
+	rsp, err := c.PutAppSettings(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutAppSettingsResponse(rsp)
 }
 
 // StartGoogleSignInWithBodyWithResponse performs a POST /api/v2/auth/google (the `StartGoogleSignIn` operationId) request,
@@ -16779,6 +19083,58 @@ func (c *ClientWithResponses) TestPushSubscriptionWithResponse(ctx context.Conte
 	return ParseTestPushSubscriptionResponse(rsp)
 }
 
+// CompleteSetupWithBodyWithResponse performs a POST /api/v2/setup (the `CompleteSetup` operationId) request,
+// with any type of body and a specified content type.
+//
+// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CompleteSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteSetupResponse, error) {
+	rsp, err := c.CompleteSetupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteSetupResponse(rsp)
+}
+
+// CompleteSetupWithResponse performs a POST /api/v2/setup (the `CompleteSetup` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Distributed only. Create the first admin with an email and password, from the one-time secret diffx-server logged at startup (the setup link's `#t=` fragment), and sign it in. The email is required and stored, but is not verified. Works regardless of the admission settings. The secret expires after 24 hours and is replaced on each start until an admin exists; then every secret is 404.
+func (c *ClientWithResponses) CompleteSetupWithResponse(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteSetupResponse, error) {
+	rsp, err := c.CompleteSetup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteSetupResponse(rsp)
+}
+
+// StartGoogleSetupWithBodyWithResponse performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request,
+// with any type of body and a specified content type.
+//
+// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) StartGoogleSetupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGoogleSetupResponse, error) {
+	rsp, err := c.StartGoogleSetupWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGoogleSetupResponse(rsp)
+}
+
+// StartGoogleSetupWithResponse performs a POST /api/v2/setup/google (the `StartGoogleSetup` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Distributed only, when Google sign-in is configured (otherwise 404). Start Google sign-in that creates the first admin from the setup link's secret. The callback requires an email Google verified and names the account after it; a Google account that already has an account becomes the admin instead. The secret is consumed once. Sets an HttpOnly flow cookie binding the authorization to this browser; navigate to `authorizeUrl` within 10 minutes.
+func (c *ClientWithResponses) StartGoogleSetupWithResponse(ctx context.Context, body StartGoogleSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGoogleSetupResponse, error) {
+	rsp, err := c.StartGoogleSetup(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGoogleSetupResponse(rsp)
+}
+
 // GetLivenessWithResponse performs a GET /healthz (the `GetLiveness` operationId) request.
 //
 // Distributed only. Unauthenticated liveness probe; answers while the process serves, without contacting the database.
@@ -17139,6 +19495,541 @@ func ParseRevokeAccountTokenResponse(rsp *http.Response) (*RevokeAccountTokenRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAdminAccountsResponse parses an HTTP response from a ListAdminAccountsWithResponse call
+func ParseListAdminAccountsResponse(rsp *http.Response) (*ListAdminAccountsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAdminAccountsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Accounts []AdminAccount `json:"accounts"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAdminAccountResponse parses an HTTP response from a DeleteAdminAccountWithResponse call
+func ParseDeleteAdminAccountResponse(rsp *http.Response) (*DeleteAdminAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAdminAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetAdminAccountRoleResponse parses an HTTP response from a SetAdminAccountRoleWithResponse call
+func ParseSetAdminAccountRoleResponse(rsp *http.Response) (*SetAdminAccountRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetAdminAccountRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDisableAdminAccountResponse parses an HTTP response from a DisableAdminAccountWithResponse call
+func ParseDisableAdminAccountResponse(rsp *http.Response) (*DisableAdminAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DisableAdminAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEnableAdminAccountResponse parses an HTTP response from a EnableAdminAccountWithResponse call
+func ParseEnableAdminAccountResponse(rsp *http.Response) (*EnableAdminAccountResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EnableAdminAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAdminPasswordResetResponse parses an HTTP response from a CreateAdminPasswordResetWithResponse call
+func ParseCreateAdminPasswordResetResponse(rsp *http.Response) (*CreateAdminPasswordResetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAdminPasswordResetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest struct {
+			ExpiresAt int64  `json:"expiresAt"`
+			Url       string `json:"url"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAdminInvitesResponse parses an HTTP response from a ListAdminInvitesWithResponse call
+func ParseListAdminInvitesResponse(rsp *http.Response) (*ListAdminInvitesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAdminInvitesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Invites []AdminInvite `json:"invites"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAdminInviteResponse parses an HTTP response from a CreateAdminInviteWithResponse call
+func ParseCreateAdminInviteResponse(rsp *http.Response) (*CreateAdminInviteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAdminInviteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest struct {
+			Invite AdminInvite `json:"invite"`
+			Url    string      `json:"url"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevokeAdminInviteResponse parses an HTTP response from a RevokeAdminInviteWithResponse call
+func ParseRevokeAdminInviteResponse(rsp *http.Response) (*RevokeAdminInviteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeAdminInviteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAppSettingsResponse parses an HTTP response from a GetAppSettingsWithResponse call
+func ParseGetAppSettingsResponse(rsp *http.Response) (*GetAppSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAppSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutAppSettingsResponse parses an HTTP response from a PutAppSettingsWithResponse call
+func ParsePutAppSettingsResponse(rsp *http.Response) (*PutAppSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutAppSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
 		var dest Problem
@@ -20555,6 +23446,135 @@ func ParseTestPushSubscriptionResponse(rsp *http.Response) (*TestPushSubscriptio
 			return nil, err
 		}
 		response.ApplicationproblemJSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteSetupResponse parses an HTTP response from a CompleteSetupWithResponse call
+func ParseCompleteSetupResponse(rsp *http.Response) (*CompleteSetupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteSetupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Bootstrap
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartGoogleSetupResponse parses an HTTP response from a StartGoogleSetupWithResponse call
+func ParseStartGoogleSetupResponse(rsp *http.Response) (*StartGoogleSetupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartGoogleSetupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GoogleAuthorization
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Problem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Problem

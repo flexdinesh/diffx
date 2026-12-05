@@ -18,6 +18,7 @@ async function remote(page: Page) {
           id: "account-a",
           email: "alice@example.com",
           method: "google",
+          admin: false,
         },
         csrfToken: "session-csrf",
       },

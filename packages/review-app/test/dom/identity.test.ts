@@ -53,7 +53,7 @@ function bootstrap(
     signupEnabled: signup,
     passwordSignupEnabled: password,
     user: signedIn
-      ? { id: "account-a", email: "alice@example.com", method }
+      ? { id: "account-a", email: "alice@example.com", method, admin: false }
       : null,
     csrfToken: signedIn ? "session-csrf" : null,
   };

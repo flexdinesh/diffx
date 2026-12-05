@@ -180,7 +180,7 @@ func TestBootstrapRoundTrips(t *testing.T) {
 			roundTrip[goclient.Bootstrap](t, "Bootstrap", fixture)
 		})
 	}
-	for _, user := range []string{"null", `{"id":"owner","email":"owner@example.com","method":"password"}`} {
+	for _, user := range []string{"null", `{"id":"owner","email":"owner@example.com","method":"password","admin":false}`} {
 		t.Run(user, func(t *testing.T) {
 			token := "null"
 			if user != "null" {

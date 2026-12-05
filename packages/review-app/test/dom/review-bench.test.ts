@@ -138,7 +138,12 @@ function serve(contexts: ApiContext[], githubEnabled: boolean) {
         googleEnabled: false,
         signupEnabled: false,
         passwordSignupEnabled: false,
-        user: { id: "account-a", email: "alice@example.com", method: "google" },
+        user: {
+          id: "account-a",
+          email: "alice@example.com",
+          method: "google",
+          admin: false,
+        },
         csrfToken: "csrf",
       });
     if (path === "/api/v2/contexts")

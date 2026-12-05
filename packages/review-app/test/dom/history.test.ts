@@ -118,7 +118,12 @@ function serve(answer: (read: Read) => ApiGitHubHistory | Response) {
         googleEnabled: false,
         signupEnabled: false,
         passwordSignupEnabled: false,
-        user: { id: "account-a", email: "alice@example.com", method: "google" },
+        user: {
+          id: "account-a",
+          email: "alice@example.com",
+          method: "google",
+          admin: false,
+        },
         csrfToken: "csrf",
       });
     if (url.pathname === "/api/v2/github/history") {
